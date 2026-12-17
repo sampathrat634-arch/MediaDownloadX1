@@ -1,0 +1,5153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediaDownloadX — Download Any Media Instantly</title>
+  <meta name="description" content="MediaDownloadX — download videos in MP4 or audio in MP3 from 60+ sites. Plus 50,000+ sound effects, 1M+ stock photos and 4K stock videos.">
+
+  <!-- Favicon (matches the logo mark) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%233d8bff'/%3E%3Cstop offset='.5' stop-color='%238b5cf6'/%3E%3Cstop offset='1' stop-color='%23ff4d9d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Cpath d='M32 14v22m0 0 10-10M32 36l-10-10M16 46h32' stroke='white' stroke-width='5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
+
+  <!-- Fonts: Space Grotesk (display) + Outfit (body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================
+       1. DESIGN TOKENS
+    ========================================================== */
+    :root{
+      --blue:#3d8bff;
+      --purple:#8b5cf6;
+      --pink:#ff4d9d;
+      --orange:#ff8a3d;
+
+      --text:#eef0ff;
+      --muted:#a8afd8;
+      --muted-2:#8b93c2;
+      --line:rgba(124,134,255,.22);
+
+      /* blue → purple → pink brand gradient */
+      --grad-brand:linear-gradient(100deg,var(--blue),var(--purple) 52%,var(--pink));
+      /* orange → pink (active nav underline) */
+      --grad-hot:linear-gradient(90deg,var(--orange),#ff4d7e);
+
+      --r-lg:20px;
+      --r-md:14px;
+
+      --font-display:'Space Grotesk',sans-serif;
+      --font-body:'Outfit',sans-serif;
+
+      color-scheme:dark; /* dark native form controls */
+    }
+
+    /* ==========================================================
+       2. RESET + BASE
+    ========================================================== */
+    *,*::before,*::after{ margin:0; padding:0; box-sizing:border-box; }
+
+    html{ scroll-behavior:smooth; }
+
+    body{
+      font-family:var(--font-body);
+      color:var(--text);
+      min-height:100vh;
+      /* Dark blue / purple gradient background (kept from original design) */
+      background:
+        radial-gradient(1100px 620px at 85% -10%, rgba(139,92,246,.30), transparent 60%),
+        radial-gradient(950px 560px at -12% 22%, rgba(61,139,255,.22), transparent 60%),
+        radial-gradient(850px 620px at 72% 112%, rgba(255,77,157,.16), transparent 60%),
+        linear-gradient(160deg,#060a22 0%,#0d0f33 46%,#1c0f3f 100%);
+      background-attachment:fixed;
+      -webkit-font-smoothing:antialiased;
+    }
+
+    /* faint grid overlay for depth */
+    body::before{
+      content:"";
+      position:fixed; inset:0; z-index:-1; pointer-events:none;
+      background-image:
+        linear-gradient(rgba(148,163,255,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148,163,255,.05) 1px, transparent 1px);
+      background-size:56px 56px;
+      -webkit-mask-image:radial-gradient(ellipse 95% 75% at 50% 0%, #000 25%, transparent 78%);
+              mask-image:radial-gradient(ellipse 95% 75% at 50% 0%, #000 25%, transparent 78%);
+    }
+
+    /* tiny drifting light specks */
+    .fx{ position:fixed; inset:0; z-index:-1; pointer-events:none; overflow:hidden; }
+    .fx span{
+      position:absolute; border-radius:50%; opacity:.45; filter:blur(1px);
+      animation:drift 16s ease-in-out infinite alternate;
+    }
+    .fx span:nth-child(1){ width:7px; height:7px; left:12%; top:32%; background:var(--blue); }
+    .fx span:nth-child(2){ width:5px; height:5px; left:78%; top:22%; background:var(--pink); animation-delay:-4s; }
+    .fx span:nth-child(3){ width:6px; height:6px; left:88%; top:64%; background:var(--purple); animation-delay:-8s; }
+    .fx span:nth-child(4){ width:4px; height:4px; left:6%;  top:74%; background:var(--orange); animation-delay:-11s; }
+    @keyframes drift{ from{ transform:translateY(0); } to{ transform:translateY(-52px); } }
+
+    img{ display:block; max-width:100%; }
+    a{ color:inherit; text-decoration:none; }
+    button{ font-family:inherit; }
+    ::selection{ background:rgba(139,92,246,.55); color:#fff; }
+
+    .container{ width:min(1160px,92%); margin-inline:auto; }
+
+    /* ==========================================================
+       3. REUSABLE PIECES
+    ========================================================== */
+    .grad-text{
+      background:var(--grad-brand);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+    }
+
+    .kicker{
+      display:inline-block;
+      font:600 .78rem/1 var(--font-body);
+      letter-spacing:.26em; text-transform:uppercase;
+      background:var(--grad-hot);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+    }
+
+    /* glass panel used everywhere */
+    .glass{
+      background:linear-gradient(160deg, rgba(255,255,255,.055), rgba(255,255,255,.015));
+      border:1px solid var(--line);
+      border-radius:var(--r-lg);
+    }
+
+    /* ---- buttons ---- */
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center; gap:.55rem;
+      padding:.9rem 1.5rem; border-radius:12px;
+      font:600 .95rem/1 var(--font-body); letter-spacing:.02em;
+      border:1px solid transparent; cursor:pointer; white-space:nowrap;
+      transition:transform .25s ease, box-shadow .25s ease, background-position .35s ease, border-color .25s;
+    }
+    .btn svg{ width:18px; height:18px; flex:none; }
+    .btn .btn-arrow{ transition:transform .25s ease; }
+    .btn:hover .btn-arrow{ transform:translateX(4px); }
+
+    .btn-primary{
+      color:#fff;
+      background:var(--grad-brand); background-size:160% 100%;
+      box-shadow:0 12px 28px -14px rgba(139,92,246,.75);
+    }
+    .btn-primary:hover{
+      background-position:95% 0;
+      transform:translateY(-2px);
+      box-shadow:0 18px 36px -14px rgba(255,77,157,.55);
+    }
+    .btn-primary:active{ transform:translateY(0); }
+
+    /* gradient-BORDER button (blue → purple → pink ring) */
+    .btn-line{
+      color:var(--text);
+      background:
+        linear-gradient(rgba(255,255,255,.035),rgba(255,255,255,.035)) padding-box,
+        var(--grad-brand) border-box;
+    }
+    .btn-line:hover{
+      transform:translateY(-2px);
+      box-shadow:0 14px 30px -16px rgba(120,80,255,.6);
+    }
+
+    /* ---- chips ---- */
+    .chip{
+      display:inline-flex; align-items:center; gap:.45rem;
+      padding:.44rem .9rem; border-radius:999px;
+      border:1px solid var(--line);
+      background:rgba(255,255,255,.04);
+      color:var(--muted); font-size:.83rem;
+      transition:color .2s, border-color .2s, background .2s, transform .2s;
+    }
+    .chip .dot{ width:6px; height:6px; border-radius:50%; background:var(--grad-brand); }
+    .chip-btn{ cursor:pointer; font-family:inherit; }
+    .chip-btn:hover{ color:#fff; border-color:rgba(180,150,255,.55); transform:translateY(-1px); }
+    .chip-btn.active{
+      color:#fff;
+      background:linear-gradient(90deg, rgba(61,139,255,.28), rgba(139,92,246,.28), rgba(255,77,157,.28));
+      box-shadow:inset 0 0 0 1px rgba(165,140,255,.6);
+      border-color:transparent;
+    }
+
+    /* ---- URL input field ---- */
+    .field{
+      display:flex; align-items:center; gap:.7rem;
+      padding:.35rem .35rem .35rem 1.05rem;
+      border-radius:var(--r-md);
+      border:1px solid rgba(124,134,255,.3);
+      background:rgba(7,9,28,.6);
+      transition:border-color .25s, box-shadow .25s;
+    }
+    .field svg{ width:19px; height:19px; color:var(--muted-2); flex:none; }
+    .field:focus-within{
+      border-color:transparent;
+      background:
+        rgba(9,11,32,.95) padding-box,
+        var(--grad-brand) border-box;
+    }
+    .field input{
+      flex:1; min-width:0;
+      background:none; border:0; outline:0;
+      color:#fff; font:400 1rem var(--font-body);
+      padding:.75rem 0;
+    }
+    .field input::placeholder{ color:var(--muted-2); }
+
+    /* plain text inputs / select / textarea (contact form) */
+    .txt{
+      width:100%;
+      background:rgba(7,9,28,.6);
+      border:1px solid rgba(124,134,255,.3);
+      border-radius:12px;
+      padding:.8rem .95rem;
+      color:#fff; font:400 .95rem var(--font-body);
+      outline:0; transition:border-color .25s, box-shadow .25s;
+    }
+    .txt:focus{
+      border-color:transparent;
+      background:rgba(9,11,32,.95) padding-box, var(--grad-brand) border-box;
+    }
+    textarea.txt{ resize:vertical; min-height:120px; }
+    .form-label{
+      display:block; margin-bottom:.45rem;
+      font:500 .8rem var(--font-body);
+      letter-spacing:.08em; text-transform:uppercase; color:var(--muted);
+    }
+
+    /* ==========================================================
+       4. HEADER + NAVIGATION
+    ========================================================== */
+    .site-header{
+      position:sticky; top:0; z-index:100;
+      background:rgba(7,9,28,.78);
+      backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+      border-bottom:1px solid rgba(124,134,255,.16);
+    }
+    .nav-wrap{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:1rem; height:68px;
+    }
+
+    .logo{ display:inline-flex; align-items:center; gap:.65rem; flex:none; }
+    .logo-mark{
+      width:36px; height:36px; border-radius:10px;
+      background:var(--grad-brand);
+      display:grid; place-items:center;
+      box-shadow:0 6px 18px -6px rgba(139,92,246,.8);
+      transition:transform .3s ease;
+    }
+    .logo:hover .logo-mark{ transform:rotate(-8deg) scale(1.05); }
+    .logo-mark svg{ width:19px; height:19px; color:#fff; }
+    .logo-text{ font:700 1.16rem var(--font-display); color:#fff; letter-spacing:.01em; }
+    .logo-text em{
+      font-style:normal;
+      background:var(--grad-hot);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+    }
+
+    .nav-links{ display:flex; align-items:center; gap:1.55rem; list-style:none; }
+    .nav-links a{
+      position:relative; display:block; padding:.4rem 0;
+      color:var(--muted); font:500 .94rem var(--font-body);
+      transition:color .2s;
+    }
+    .nav-links a:hover{ color:#fff; }
+    /* orange/pink underline effect (kept from original design) */
+    .nav-links a::after{
+      content:""; position:absolute; left:0; right:0; bottom:-7px;
+      height:3px; border-radius:3px;
+      background:var(--grad-hot);
+      transform:scaleX(0); transform-origin:left;
+      transition:transform .3s ease;
+    }
+    .nav-links a:hover::after{ transform:scaleX(.55); }
+    .nav-links a.active{ color:#fff; }
+    .nav-links a.active::after{ transform:scaleX(1); }
+
+    /* hamburger (mobile only) */
+    .nav-toggle{
+      display:none; place-items:center;
+      width:42px; height:42px; border-radius:11px;
+      border:1px solid var(--line); background:rgba(255,255,255,.04);
+      color:#fff; cursor:pointer; transition:border-color .2s;
+    }
+    .nav-toggle:hover{ border-color:rgba(180,150,255,.55); }
+    .nav-toggle svg{ width:20px; height:20px; }
+    .nav-toggle .ic-close{ display:none; }
+    .nav-toggle.open .ic-menu{ display:none; }
+    .nav-toggle.open .ic-close{ display:block; }
+
+    /* ==========================================================
+       5. PAGES (section switching) + entrance animations
+    ========================================================== */
+    .page{ display:none; }
+    .page.active{ display:block; animation:pageIn .45s ease both; }
+    @keyframes pageIn{ from{ opacity:0; transform:translateY(12px); } to{ opacity:1; transform:none; } }
+
+    /* gentle rise-in for key blocks (pure CSS — always visible) */
+    .reveal{ animation:riseIn .7s ease both; }
+    @keyframes riseIn{ from{ opacity:0; transform:translateY(16px); } to{ opacity:1; transform:none; } }
+
+   .page-head{
+    max-width:none;
+    width:100%;
+    margin:3.4rem 0 2.2rem;
+}
+
+.page-head h2{
+    font:700 clamp(1.85rem,3.6vw,2.6rem)/1.15 var(--font-display);
+    margin:.6rem 0 .75rem;
+    white-space:nowrap;
+}
+
+.page-head p{
+    color:var(--muted);
+    line-height:1.65;
+    width:100%;
+}
+
+    /* ==========================================================
+       6. HOME — HERO
+    ========================================================== */
+    .hero{ text-align:center; max-width:840px; margin:0 auto; padding:4.2rem 0 0; }
+
+    .hero-tag{
+      display:inline-flex; align-items:center; gap:.6rem;
+      padding:.5rem 1.05rem; border-radius:999px;
+      border:1px solid var(--line); background:rgba(255,255,255,.04);
+      font:500 .78rem var(--font-body);
+      letter-spacing:.24em; text-transform:uppercase; color:var(--muted);
+    }
+    /* tiny animated equalizer inside the "Welcome to" pill */
+    .eq{ display:inline-flex; align-items:flex-end; gap:2.5px; height:12px; }
+    .eq i{
+      width:3px; height:12px; border-radius:2px; background:var(--grad-hot);
+      transform-origin:bottom; animation:eq 1.1s ease-in-out infinite;
+    }
+    .eq i:nth-child(2){ animation-delay:.18s; }
+    .eq i:nth-child(3){ animation-delay:.36s; }
+    .eq i:nth-child(4){ animation-delay:.54s; }
+    @keyframes eq{ 0%,100%{ transform:scaleY(.3); } 50%{ transform:scaleY(1); } }
+
+    .hero-title{
+      font:700 clamp(2.5rem,6vw,4.15rem)/1.08 var(--font-display);
+      letter-spacing:-.015em; margin:1.2rem 0 1.05rem;
+    }
+    .hero-sub{ color:var(--muted); font-size:1.05rem; line-height:1.7; max-width:620px; margin:0 auto; }
+
+    /* stats strip */
+    .stats{
+      display:grid; grid-template-columns:repeat(4,1fr); gap:1rem;
+      margin-top:3.6rem;
+    }
+    .stat{ text-align:center; padding:1.2rem .6rem; }
+    .stat b{ display:block; font:700 1.65rem var(--font-display); }
+    .stat span{
+      display:block; margin-top:.3rem;
+      color:var(--muted-2); font-size:.76rem;
+      letter-spacing:.1em; text-transform:uppercase;
+    }
+
+    /* ==========================================================
+       7. HOME — EXPLORE ASSETS CARDS
+    ========================================================== */
+    .section{ margin-top:4.8rem; }
+    .section-head{ max-width:640px; margin:0 auto 2.5rem; text-align:center; }
+    .section-head h2{ font:700 clamp(1.85rem,3.6vw,2.5rem)/1.15 var(--font-display); margin:.6rem 0 .7rem; }
+    .section-head p{ color:var(--muted); line-height:1.6; }
+
+    .asset-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:1.4rem; }
+
+    .asset-card{
+      display:flex; flex-direction:column;
+      padding:1rem; border-radius:var(--r-lg);
+      transition:transform .3s ease, box-shadow .3s ease, border-color .3s ease;
+    }
+    .asset-card:hover{
+      transform:translateY(-7px);
+      border-color:rgba(172,142,255,.55);
+      box-shadow:0 28px 55px -24px rgba(96,60,235,.55);
+    }
+
+    /* image preview box — fixed ratio so 1.png / 2.png / 3.png never stretch */
+    .shot{
+      position:relative; aspect-ratio:16/10;
+      border-radius:var(--r-md); overflow:hidden;
+      border:1px solid rgba(124,134,255,.28);
+      display:grid; place-items:center;
+      background:
+        radial-gradient(120% 130% at 28% 18%, rgba(61,139,255,.4), transparent 55%),
+        radial-gradient(130% 130% at 78% 88%, rgba(255,77,157,.32), transparent 55%),
+        #111338;
+    }
+    .shot img{
+      position:absolute; inset:0; width:100%; height:100%;
+      object-fit:cover;                       /* keeps a clean ratio */
+      transition:transform .55s ease;
+    }
+    .asset-card:hover .shot img{ transform:scale(1.06); }
+    .shot-fallback{ width:46px; height:46px; color:rgba(238,240,255,.75); } /* visible only if the png is missing */
+    .shot-badge{
+      position:absolute; top:10px; left:10px; z-index:2;
+      padding:.32rem .7rem; border-radius:999px;
+      background:rgba(8,10,30,.72);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      border:1px solid rgba(140,140,255,.35);
+      font:600 .72rem var(--font-body); letter-spacing:.06em; color:#fff;
+    }
+
+    .card-body{ display:flex; flex-direction:column; gap:.45rem; flex:1; padding:1.05rem .3rem .3rem; }
+    .card-body h3{
+      font:700 1rem var(--font-display);
+      letter-spacing:.14em; text-transform:uppercase;
+    }
+    .card-body p{ color:var(--muted); font-size:.93rem; line-height:1.5; }
+    .card-body .sub{ color:var(--muted-2); font-size:.83rem; margin-bottom:.7rem; }
+    .card-body .btn{ margin-top:auto; width:100%; }
+
+    /* ==========================================================
+       8. HOME — HOW IT WORKS
+    ========================================================== */
+    .steps{
+      display:grid; grid-template-columns:repeat(3,1fr); gap:1.4rem;
+      list-style:none; counter-reset:step;
+    }
+    .steps li{ padding:1.5rem; position:relative; overflow:hidden; }
+    .step-num{
+      font:700 2.5rem/1 var(--font-display);
+      background:var(--grad-brand);
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+      opacity:.95;
+    }
+    .steps h3{ font:600 1.08rem var(--font-display); margin:.85rem 0 .45rem; }
+    .steps p{ color:var(--muted); font-size:.92rem; line-height:1.6; }
+
+    /* ==========================================================
+       9. TOOL PAGES (Video Downloader / MP3)
+    ========================================================== */
+    /* downloader panel with gradient border */
+    .dl-panel{
+      max-width:780px; margin:0 0 1.8rem; padding:1.1rem;
+      border-radius:var(--r-lg);
+      border:1px solid transparent;
+      background:
+        linear-gradient(160deg, rgba(21,19,54,.92), rgba(13,12,40,.92)) padding-box,
+        linear-gradient(120deg, rgba(61,139,255,.7), rgba(139,92,246,.7), rgba(255,77,157,.7)) border-box;
+      box-shadow:0 34px 70px -34px rgba(3,5,20,.95);
+    }
+    .dl-controls{
+      display:flex; align-items:center; justify-content:space-between;
+      gap:.9rem; flex-wrap:wrap; margin-top:.9rem;
+    }
+    .dl-panel.shake{ animation:shake .4s ease; }
+    @keyframes shake{
+      0%,100%{ transform:translateX(0); }
+      20%{ transform:translateX(-7px); } 40%{ transform:translateX(7px); }
+      60%{ transform:translateX(-5px); } 80%{ transform:translateX(5px); }
+    }
+
+    .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:1.4rem; margin-top:1.8rem; }
+    .box{ padding:1.7rem; }
+    .box h3{ font:600 1.05rem var(--font-display); margin-bottom:1.1rem; display:flex; align-items:center; gap:.55rem; }
+    .box h3 svg{ width:18px; height:18px; color:var(--pink); }
+    .chip-cloud{ display:flex; flex-wrap:wrap; gap:.55rem; }
+
+    .check-list{ list-style:none; display:grid; gap:.85rem; }
+    .check-list li{ display:flex; gap:.7rem; align-items:flex-start; color:var(--muted); font-size:.94rem; line-height:1.5; }
+    .check-list svg{ width:17px; height:17px; flex:none; margin-top:2px; color:#7ef2b0; }
+
+    .mini-cards{ display:grid; grid-template-columns:repeat(3,1fr); gap:1.2rem; margin-top:1.8rem; }
+    .mini-card{ padding:1.4rem; }
+    .mini-card .ic{
+      width:42px; height:42px; border-radius:12px;
+      display:grid; place-items:center; margin-bottom:.95rem;
+      background:linear-gradient(135deg, rgba(61,139,255,.22), rgba(139,92,246,.22), rgba(255,77,157,.22));
+      border:1px solid rgba(150,130,255,.35);
+    }
+    .mini-card .ic svg{ width:20px; height:20px; color:#cfd4ff; }
+    .mini-card h4{ font:600 1rem var(--font-display); margin-bottom:.35rem; }
+    .mini-card p{ color:var(--muted); font-size:.88rem; line-height:1.55; }
+
+    /* ==========================================================
+       10. LIBRARY BROWSER — search + filter (SFX / Photos / Videos)
+    ========================================================== */
+    .lib-toolbar{
+      display:flex; align-items:center; gap:.9rem; flex-wrap:wrap;
+      padding:1rem; margin-bottom:1.2rem;
+    }
+    .lib-toolbar .field{ flex:1; min-width:220px; }
+    .lib-count{ margin-left:auto; color:var(--muted-2); font-size:.85rem; white-space:nowrap; }
+
+        .lib-count{ margin-left:auto; color:var(--muted-2); font-size:.85rem; white-space:nowrap; }
+
+    /* Search button */
+#photoSearchBtn {
+    padding: .72rem 1.15rem;
+    margin-left: .8rem;
+    min-height: 48px;
+    flex: none;
+
+    border: 1px solid rgba(172, 142, 255, .45);
+    border-radius: 12px;
+
+    background: linear-gradient(
+        135deg,
+        rgba(139, 92, 246, .95),
+        rgba(236, 72, 153, .9)
+    );
+
+    color: #fff;
+    font-size: .95rem;
+    font-weight: 600;
+
+    cursor: pointer;
+    transition: .25s ease;
+}
+
+#photoSearchBtn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(139, 92, 246, .35);
+}
+
+#photoSearchBtn:active {
+    transform: translateY(0);
+}
+
+@media (max-width:560px) {
+    #photoSearchBtn {
+        width: 100%;
+        margin-left: 0;
+        margin-top: .7rem;
+    }
+}
+
+    .lib-head{ margin:2.6rem 0 1.4rem; }
+    .lib-head h3{ font:700 1.35rem var(--font-display); }
+    .lib-head p{ color:var(--muted-2); font-size:.92rem; margin-top:.35rem; }
+
+    .lib-grid{
+    column-count:3;
+    column-gap:1.2rem;
+    list-style:none;
+}
+
+.lib-grid .photo-card{
+    display:inline-block;
+    width:100%;
+    margin-bottom:1.2rem;
+    break-inside:avoid;
+}
+    .lib-card{
+      padding:.9rem; border-radius:18px;
+      transition:transform .3s ease, border-color .3s ease, box-shadow .3s ease;
+    }
+    .lib-card:hover{
+      transform:translateY(-5px);
+      border-color:rgba(172,142,255,.5);
+      box-shadow:0 22px 44px -22px rgba(96,60,235,.55);
+    }
+
+    /* preview tile — brand-coloured gradient, no fake photos */
+    .lib-shot{
+      position:relative; aspect-ratio:16/10;
+      border-radius:12px; overflow:hidden;
+      border:1px solid rgba(124,134,255,.25);
+      display:grid; place-items:center;
+    }
+    .lib-icon{ width:40px; height:40px; color:rgba(238,240,255,.8); transition:transform .35s ease; }
+    .lib-card:hover .lib-icon{ transform:scale(1.12); }
+
+    .tint-blue  { background:radial-gradient(130% 130% at 25% 18%, rgba(61,139,255,.45),  transparent 60%), #101338; }
+    .tint-purple{ background:radial-gradient(130% 130% at 25% 18%, rgba(139,92,246,.45),  transparent 60%), #101338; }
+    .tint-pink  { background:radial-gradient(130% 130% at 25% 18%, rgba(255,77,157,.40),  transparent 60%), #101338; }
+    .tint-orange{ background:radial-gradient(130% 130% at 25% 18%, rgba(255,138,61,.38),  transparent 60%), #101338; }
+
+    .mini-badge{
+      position:absolute; z-index:2;
+      padding:.28rem .6rem; border-radius:8px;
+      background:rgba(8,10,30,.75);
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      border:1px solid rgba(140,140,255,.35);
+      font:600 .72rem var(--font-body); letter-spacing:.04em; color:#fff;
+    }
+    .res-badge{ top:10px; right:10px; }
+    .dur-badge{ bottom:10px; right:10px; }
+
+    .lib-body{ display:flex; align-items:center; gap:.7rem; padding:.85rem .25rem .2rem; }
+    .lib-info{ flex:1; min-width:0; }
+    .lib-info strong{
+      display:block; font:600 .95rem var(--font-body); color:#fff;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    .lib-info span{ color:var(--muted-2); font-size:.8rem; }
+
+    /* SFX list rows */
+    .sfx-list{ list-style:none; overflow:hidden; }
+    .sfx-row{
+      display:flex; align-items:center; gap:1rem;
+      padding:.85rem 1.15rem;
+      border-bottom:1px solid rgba(124,134,255,.12);
+      transition:background .2s;
+    }
+    .sfx-row:last-child{ border-bottom:0; }
+    .sfx-row:hover{ background:rgba(139,92,246,.09); }
+
+    .play-btn{
+      flex:none; width:40px; height:40px; border-radius:50%; border:0;
+      background:var(--grad-brand); color:#fff;
+      display:grid; place-items:center; cursor:pointer;
+      transition:transform .25s ease, box-shadow .25s ease;
+    }
+    .play-btn svg{ width:15px; height:15px; margin-left:2px; fill:currentColor; }
+    .play-btn:hover{ transform:scale(1.1); box-shadow:0 8px 22px -8px rgba(255,77,157,.7); }
+
+    .sfx-info{ flex:1; min-width:0; }
+    .sfx-info strong{ display:block; font:600 .97rem var(--font-body); color:#fff; }
+    .sfx-info span{ color:var(--muted-2); font-size:.8rem; }
+    .sfx-time{ color:var(--muted); font-size:.85rem; font-variant-numeric:tabular-nums; }
+
+    .icon-btn{
+      width:36px; height:36px; border-radius:10px;
+      display:grid; place-items:center; cursor:pointer;
+      border:1px solid var(--line); background:rgba(255,255,255,.04);
+      color:var(--muted); transition:color .2s, border-color .2s, transform .2s;
+    }
+    .icon-btn svg{ width:16px; height:16px; }
+    .icon-btn:hover{ color:#fff; border-color:rgba(255,120,180,.6); transform:translateY(-2px); }
+
+    /* license strip (Photos / Video pages) */
+    .license-strip{
+      display:flex; flex-wrap:wrap; gap:1.6rem;
+      margin-bottom:1rem; padding:1.2rem 1.6rem;
+    }
+    .license-strip span{ display:inline-flex; align-items:center; gap:.55rem; color:var(--muted); font-size:.92rem; }
+    .license-strip svg{ width:17px; height:17px; color:#7ef2b0; }
+
+    /* ==========================================================
+       11. CONTACT PAGE
+    ========================================================== */
+    .contact-grid{ display:grid; grid-template-columns:.9fr 1.1fr; gap:1.6rem; }
+    .contact-info{ padding:1.9rem; }
+    .contact-info h3{ font:600 1.2rem var(--font-display); margin-bottom:.4rem; }
+    .contact-info > p{ color:var(--muted); font-size:.94rem; line-height:1.6; margin-bottom:1.6rem; }
+    .info-row{ display:flex; align-items:center; gap:.9rem; padding:.7rem 0; }
+    .info-row .ic{
+      width:40px; height:40px; border-radius:11px; flex:none;
+      display:grid; place-items:center;
+      background:linear-gradient(135deg, rgba(61,139,255,.2), rgba(139,92,246,.2), rgba(255,77,157,.2));
+      border:1px solid rgba(150,130,255,.35);
+    }
+    .info-row .ic svg{ width:18px; height:18px; color:#cfd4ff; }
+    .info-row b{ display:block; font:600 .95rem var(--font-body); color:#fff; }
+    .info-row span{ color:var(--muted-2); font-size:.83rem; }
+    .socials{ display:flex; gap:.7rem; margin-top:1.6rem; }
+
+    .contact-form{ padding:1.9rem; display:grid; gap:1.15rem; }
+    .form-row{ display:grid; grid-template-columns:1fr 1fr; gap:1.15rem; }
+    .topic-chips{ display:flex; flex-wrap:wrap; gap:.55rem; }
+
+    /* ==========================================================
+       12. FOOTER
+    ========================================================== */
+    .site-footer{
+      margin-top:5rem;
+      border-top:1px solid rgba(124,134,255,.15);
+      background:rgba(6,8,26,.65);
+    }
+    .footer-grid{
+      display:grid; grid-template-columns:1.5fr 1fr 1fr; gap:2.5rem;
+      padding:3.2rem 0 2.2rem;
+    }
+    .footer-grid p{ color:var(--muted-2); font-size:.9rem; line-height:1.65; margin-top:.9rem; max-width:320px; }
+    .footer-grid h4{
+      font:600 .8rem var(--font-body); letter-spacing:.18em;
+      text-transform:uppercase; color:var(--muted); margin-bottom:1.1rem;
+    }
+    .footer-grid ul{ list-style:none; display:grid; gap:.6rem; }
+    .footer-grid ul a{ color:var(--muted-2); font-size:.92rem; transition:color .2s; }
+    .footer-grid ul a:hover{ color:#fff; }
+
+    .status-pill{
+      display:inline-flex; align-items:center; gap:.5rem;
+      margin-top:1.2rem; padding:.4rem .85rem; border-radius:999px;
+      border:1px solid var(--line); background:rgba(255,255,255,.03);
+      color:var(--muted); font-size:.78rem; letter-spacing:.04em;
+    }
+    .status-dot{
+      width:8px; height:8px; border-radius:50%; background:#ffb84d;
+      animation:pulse 2.2s ease-out infinite;
+    }
+    @keyframes pulse{
+      0%{ box-shadow:0 0 0 0 rgba(255,184,77,.55); }
+      70%{ box-shadow:0 0 0 9px rgba(255,184,77,0); }
+      100%{ box-shadow:0 0 0 0 rgba(255,184,77,0); }
+    }
+
+    .footer-bottom{
+      display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;
+      padding:1.2rem 0 1.5rem;
+      border-top:1px solid rgba(124,134,255,.12);
+      color:var(--muted-2); font-size:.84rem;
+    }
+
+    /* ==========================================================
+       13. TOAST (temporary backend messages)
+    ========================================================== */
+    .toast{
+      position:fixed; left:50%; bottom:28px; z-index:120;
+      transform:translate(-50%,20px);
+      display:flex; align-items:center; gap:.65rem;
+      max-width:min(92vw,500px); padding:.9rem 1.25rem;
+      border-radius:var(--r-md);
+      border:1px solid transparent;
+      background:
+        linear-gradient(160deg, rgba(26,21,64,.97), rgba(15,12,44,.97)) padding-box,
+        var(--grad-brand) border-box;
+      box-shadow:0 20px 45px -18px rgba(0,0,0,.75);
+      color:#fff; font:500 .92rem/1.45 var(--font-body);
+      opacity:0; pointer-events:none;
+      transition:opacity .35s ease, transform .35s ease;
+    }
+    .toast svg{ width:19px; height:19px; flex:none; color:#ff9ec6; }
+    .toast.show{ opacity:1; transform:translate(-50%,0); }
+
+    /* ==========================================================
+       14. REDUCED MOTION
+    ========================================================== */
+    @media (prefers-reduced-motion: reduce){
+      *,*::before,*::after{ animation:none !important; transition:none !important; }
+      html{ scroll-behavior:auto; }
+    }
+
+    /* ==========================================================
+       15. RESPONSIVE
+    ========================================================== */
+    @media (max-width:1080px){
+      .nav-links{ gap:1.1rem; }
+      .nav-links a{ font-size:.88rem; }
+    }
+
+    @media (max-width:940px){
+      /* asset cards: single centered column so images stay perfectly sized */
+      .asset-grid{ grid-template-columns:1fr; justify-items:center; }
+      .asset-card{ width:100%; max-width:560px; }
+      .lib-grid{ grid-template-columns:repeat(2,1fr); }
+    }
+
+    @media (max-width:920px){
+      .nav-toggle{ display:grid; }
+      #mainNav{
+        position:absolute; top:100%; left:0; right:0;
+        background:rgba(8,10,30,.97);
+        backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+        border-bottom:1px solid rgba(124,134,255,.22);
+        max-height:0; overflow:hidden;
+        transition:max-height .35s ease;
+      }
+      #mainNav.open{ max-height:480px; }
+      .nav-links{ flex-direction:column; align-items:stretch; gap:.15rem; padding:1rem 1.4rem 1.25rem; }
+      .nav-links a{ padding:.72rem .3rem; font-size:1rem; }
+      .nav-links a::after{ bottom:2px; }
+    }
+
+    @media (max-width:860px){
+      .contact-grid, .two-col{ grid-template-columns:1fr; }
+      .steps{ grid-template-columns:1fr; }
+      .mini-cards{ grid-template-columns:1fr; }
+      .footer-grid{ grid-template-columns:1fr 1fr; }
+      .footer-grid > div:first-child{ grid-column:1 / -1; }
+    }
+
+    @media (max-width:760px){
+      .stats{ grid-template-columns:repeat(2,1fr); }
+    }
+
+    @media (max-width:600px){
+      .lib-grid{ grid-template-columns:1fr; }
+    }
+
+    @media (max-width:560px){
+      .hero{ padding-top:3rem; }
+      .dl-controls{ flex-direction:column; align-items:stretch; }
+      .dl-controls .btn{ width:100%; }
+      .form-row{ grid-template-columns:1fr; }
+      .footer-grid{ grid-template-columns:1fr; }
+      .lib-count{ width:100%; margin-left:0; }
+    }
+    /* VIDEO SEARCH BAR */
+#video .lib-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+/* Search input */
+#video .lib-toolbar .field {
+    flex: 1;
+    min-width: 250px;
+}
+
+#video .lib-toolbar .field input {
+    width: 100%;
+}
+
+/* Search button */
+#video .lib-toolbar .lib-search-btn {
+    position: static;
+    flex: 0 0 auto;
+    padding: .72rem 1.2rem;
+}
+
+/* Categories below */
+#video .lib-toolbar #videoCats {
+    flex-basis: 100%;
+}
+#videoSearchBtn {
+    background: linear-gradient(135deg, #6c63ff, #d13fa3);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 0.8rem 1.4rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(108, 99, 255, 0.25);
+}
+
+#videoSearchBtn:hover {
+    transform: translateY(-1px);
+    background: linear-gradient(135deg, #765cff, #dc3fa7);
+}
+#video .lib-grid {
+    column-count: 3;
+    column-gap: 24px;
+    display: block;
+}
+
+#video .video-card {
+    display: inline-block;
+    width: 100%;
+    margin: 0 0 24px 0;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    vertical-align: top;
+}
+
+#video .lib-shot {
+    height: auto !important;
+    aspect-ratio: auto !important;
+    overflow: visible;
+}
+
+#video .lib-shot video {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: auto !important;
+    display: block;
+    object-fit: contain;
+}
+#video .video-load-more {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-top: 40px;
+    padding-bottom: 20px;
+}
+
+#video #loadMoreVideos {
+    border: none;
+    border-radius: 12px;
+    padding: 16px 30px;
+    font-size: 16px;
+    font-weight: 700;
+    color: white;
+    cursor: pointer;
+    background: linear-gradient(135deg, #4f8cff, #a447df);
+    box-shadow: 0 10px 25px rgba(108, 99, 255, 0.25);
+    transition: all 0.2s ease;
+}
+
+#video #loadMoreVideos:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px rgba(108, 99, 255, 0.35);
+}
+
+#video #loadMoreVideos:active {
+    transform: translateY(0);
+}
+.youtube-quality-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.youtube-quality-list button {
+    padding: 7px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.youtube-quality-list button:hover {
+    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.youtube-quality-list button.active {
+    background: linear-gradient(135deg, #4f8cff, #a855f7);
+    border-color: transparent;
+}
+.youtube-video-card {
+    display: flex;
+    gap: 20px;
+    align-items: stretch;
+}
+
+.youtube-video-preview {
+    flex: 1.5;
+    min-width: 0;
+
+    width: 100%;
+    height: 320px;
+
+    border-radius: 14px;
+    overflow: hidden;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #0b0e2a;
+}
+
+.youtube-video-preview img {
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+    object-position: center;
+
+    display: block;
+}
+
+.youtube-video-info {
+    flex: 1;
+    min-width: 280px;
+
+    padding: 20px;
+
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.available-quality-title {
+    margin-top: 18px;
+    margin-bottom: 12px;
+
+    font-size: 14px;
+    font-weight: 600;
+    color: #aaa;
+}
+
+.youtube-quality-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.youtube-quality-list button {
+    padding: 8px 14px;
+    border-radius: 9px;
+
+    border: 1px solid rgba(255, 255, 255, 0.15);
+
+    background: rgba(255, 255, 255, 0.06);
+    color: white;
+
+    cursor: pointer;
+    transition: 0.2s;
+}
+
+.youtube-quality-list button:hover {
+    background: rgba(255, 255, 255, 0.12);
+    transform: translateY(-1px);
+}
+
+.youtube-quality-list button.active {
+    background: linear-gradient(135deg, #4f8cff, #a855f7);
+    border-color: transparent;
+}
+@media (max-width: 700px) {
+    .youtube-video-card {
+        flex-direction: column;
+    }
+
+    .youtube-video-preview img {
+        min-height: auto;
+    }
+
+    .youtube-video-info {
+        min-width: 0;
+    }
+}
+.youtube-info-download {
+    width: 100%;
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* URL bar එක පුළුවන් තරම් දිගට */
+.dl-panel{ max-width:85%; }
+.url-row {
+width: 100%;
+display: flex;
+align-items: stretch;
+gap: 15px;
+margin-bottom: 1.8rem;   /* <-- මේක එකතු කරන්න */
+}
+.url-row .dl-panel {
+flex: 1;
+margin-bottom: 0;      /* <-- මේකයි fix එක: පහළ margin එක ඉවත් කරනවා */
+max-width: none;
+}
+.url-row .link-hint {
+width: auto;
+min-width: 240px;
+margin: 0;             /* <-- button එකේ margin ඉවත් කරනවා */
+height: auto;          /* <-- button එක input box එකේ උසටම හැදෙනවා */
+}
+
+.link-hint {
+    flex: 0 0 220px;
+    width: 220px;
+    height: 60px;
+    margin: 0;
+
+    border: none;
+    border-radius: 10px;
+
+    background: linear-gradient(90deg, #3b82f6, #a855f7);
+
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+    white-space: nowrap;
+
+    transform: none;
+    transition: 0.2s ease;
+}
+.link-hint:hover {
+    opacity: 0.9;
+}
+.dl-panel {
+    padding: 10px 14px !important;
+}
+
+.dl-panel .field {
+    min-height: 55px !important;
+    height: 55px !important;
+    padding: 0 16px !important;
+}
+
+.dl-panel .field input {
+    height: 55px !important;
+}
+/* Download button progress */
+.download-progress-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    line-height: 1.2;
+}
+
+.download-progress-main {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.download-progress-info {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    opacity: 0.9;
+}
+/* =========================================================
+   OTHER MEDIA CARD
+   - Left thumbnail keeps its original aspect ratio
+   - Left and right columns have equal width
+   - Right box height depends only on its content
+   - Hidden until media info is loaded
+========================================================= */
+
+#mediaInfoCard {
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: stretch;
+    width: 100%;
+}
+
+/* Other Media thumbnails only */
+#mediaInfoCard .youtube-video-preview {
+    flex: 1.5;
+    min-width: 0;
+    width: 100%;
+    height: 320px;
+
+    border-radius: 14px;
+    overflow: hidden;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    background: #0b0e2a;
+}
+
+#mediaInfoCard .youtube-video-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+}
+
+#mediaInfoCard .youtube-video-info {
+    width: 100%;
+    min-width: 0;
+    height: fit-content;
+    min-height: 0;
+    align-self: start;
+    padding: 70px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+/* Mobile */
+@media (max-width: 700px) {
+
+    #mediaInfoCard {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    #mediaInfoCard .youtube-video-preview img {
+        width: 100%;
+        height: auto;
+    }
+
+    #mediaInfoCard .youtube-video-info {
+        width: 100%;
+    }
+}
+/* ---------- SFX DOWNLOAD BUTTON ---------- */
+
+.icon-btn.is-downloading {
+    position: relative;
+    overflow: hidden;
+    pointer-events: none;
+
+    color: #fff;
+
+    background:
+        linear-gradient(
+            135deg,
+            rgba(61,139,255,.95),
+            rgba(139,92,246,.95),
+            rgba(255,77,157,.95)
+        );
+
+    border-color: transparent;
+
+    box-shadow:
+        0 0 0 1px rgba(255,255,255,.08),
+        0 8px 22px -8px rgba(139,92,246,.8);
+
+    animation: sfxDownloadPulse 1.4s ease-in-out infinite;
+}
+
+.icon-btn.is-downloading svg {
+    display: none;
+}
+
+/* rotating dots */
+.icon-btn.is-downloading::after {
+    content: "";
+    position: absolute;
+
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+
+    background: #fff;
+
+    top: 50%;
+    left: 50%;
+
+    transform: translate(-50%, -50%) rotate(0deg);
+
+    box-shadow:
+        0 -9px 0 rgba(255,255,255,1),
+        6.4px -6.4px 0 rgba(255,255,255,.9),
+        9px 0 0 rgba(255,255,255,.8),
+        6.4px 6.4px 0 rgba(255,255,255,.7),
+        0 9px 0 rgba(255,255,255,.6),
+        -6.4px 6.4px 0 rgba(255,255,255,.7),
+        -9px 0 0 rgba(255,255,255,.8),
+        -6.4px -6.4px 0 rgba(255,255,255,.9);
+
+    animation: sfxDotsRotate .9s linear infinite;
+}
+
+@keyframes sfxDotsRotate {
+    from {
+        transform: translate(-50%, -50%) rotate(0deg);
+    }
+
+    to {
+        transform: translate(-50%, -50%) rotate(360deg);
+    }
+}
+
+@keyframes sfxDownloadPulse {
+    0%, 100% {
+        box-shadow:
+            0 0 0 1px rgba(255,255,255,.08),
+            0 8px 22px -8px rgba(139,92,246,.8);
+    }
+
+    50% {
+        box-shadow:
+            0 0 0 1px rgba(255,255,255,.16),
+            0 10px 28px -8px rgba(255,77,157,.9);
+    }
+}
+
+/* completed state */
+.icon-btn.is-complete {
+    pointer-events: none;
+
+    background: linear-gradient(
+        135deg,
+        #22c55e,
+        #16a34a
+    );
+
+    border-color: transparent;
+    color: #fff;
+
+    box-shadow:
+        0 8px 20px -8px rgba(34,197,94,.8);
+}
+
+.icon-btn.is-complete svg {
+    display: none;
+}
+
+.icon-btn.is-complete::after {
+    content: "✓";
+
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1;
+}
+#photoCats,
+#videoCats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+#photoCats .chip-btn,
+#videoCats .chip-btn {
+    min-width: 78px;
+    justify-content: center;
+}
+#photoCats,
+#videoCats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 16px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+#photoCats .chip-btn,
+#videoCats .chip-btn {
+    min-width: 82px;
+    padding: 10px 18px;
+    border-radius: 999px;
+
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(124, 134, 255, 0.28);
+
+    color: #a8afd8;
+    font-size: 0.88rem;
+    font-weight: 500;
+
+    box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.15),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+
+    transition:
+        transform 0.2s ease,
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        color 0.2s ease;
+}
+
+#photoCats .chip-btn:hover,
+#videoCats .chip-btn:hover {
+    color: #fff;
+    transform: translateY(-2px);
+
+    background: rgba(139, 92, 246, 0.14);
+    border-color: rgba(180, 150, 255, 0.55);
+
+    box-shadow:
+        0 8px 18px rgba(96, 60, 235, 0.22);
+}
+
+#photoCats .chip-btn.active,
+#videoCats .chip-btn.active {
+    color: #fff;
+
+    background:
+        linear-gradient(
+            135deg,
+            rgba(61, 139, 255, 0.30),
+            rgba(139, 92, 246, 0.34),
+            rgba(255, 77, 157, 0.28)
+        );
+
+    border-color: rgba(185, 155, 255, 0.75);
+
+    box-shadow:
+        0 8px 22px rgba(139, 92, 246, 0.28),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+#photoCats .chip-btn.active,
+#videoCats .chip-btn.active {
+    color: #fff;
+
+    background:
+        linear-gradient(
+            135deg,
+            rgba(61, 139, 255, 0.45),
+            rgba(139, 92, 246, 0.50),
+            rgba(255, 77, 157, 0.42)
+        );
+
+    border-color: rgba(205, 180, 255, 0.95);
+
+    box-shadow:
+        0 8px 25px rgba(139, 92, 246, 0.38),
+        inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+/* ---------- MEDIA LOADING SPINNER ---------- */
+
+.lib-grid.media-loading {
+    position: relative;
+    min-height: 240px;
+}
+
+.lib-grid.media-loading::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(6, 10, 34, 0.55);
+    border-radius: 16px;
+}
+
+.lib-grid.media-loading {
+    position: relative;
+}
+
+.lib-grid.media-loading::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(6, 10, 34, 0.55);
+    border-radius: 16px;
+    column-span: all;
+}
+
+.lib-grid.media-loading::after {
+    content: "";
+    position: absolute;
+    z-index: 10000;
+
+    width: 42px;
+    height: 42px;
+
+    left: 50%;
+    top: 50%;
+
+    margin-left: -21px;
+    margin-top: -21px;
+
+    border: 3px dotted #fff;
+    border-radius: 50%;
+
+    animation: mediaSpinner .9s linear infinite;
+
+    column-span: all;
+}
+@keyframes mediaSpinner {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+/* ---------- SEARCH BUTTON LOADING ---------- */
+
+#photoSearchBtn.is-searching,
+#videoSearchBtn.is-searching {
+    position: relative;
+    pointer-events: none;
+    color: transparent;
+}
+
+#photoSearchBtn.is-searching::after,
+#videoSearchBtn.is-searching::after {
+    content: "";
+    position: absolute;
+
+    width: 19px;
+    height: 19px;
+
+    left: 50%;
+    top: 50%;
+
+    margin-left: -9.5px;
+    margin-top: -9.5px;
+
+    border: 2px dotted #fff;
+    border-radius: 50%;
+
+    animation: searchButtonSpin .8s linear infinite;
+}
+
+@keyframes searchButtonSpin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}
+.asset-card .shot .sound-wave-animation {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+
+    width: 100px;
+    height: 70px;
+
+    z-index: 2;
+    pointer-events: none;
+}
+
+.asset-card .shot .sound-wave-animation i {
+    display: block;
+    width: 5px;
+    height: 20px;
+    border-radius: 10px;
+    background: currentColor;
+
+    animation: mediaSoundWave 1s ease-in-out infinite;
+}
+
+.asset-card .shot .sound-wave-animation i:nth-child(1) { animation-delay: 0s; }
+.asset-card .shot .sound-wave-animation i:nth-child(2) { animation-delay: .1s; }
+.asset-card .shot .sound-wave-animation i:nth-child(3) { animation-delay: .2s; }
+.asset-card .shot .sound-wave-animation i:nth-child(4) { animation-delay: .3s; }
+.asset-card .shot .sound-wave-animation i:nth-child(5) { animation-delay: .4s; }
+.asset-card .shot .sound-wave-animation i:nth-child(6) { animation-delay: .5s; }
+.asset-card .shot .sound-wave-animation i:nth-child(7) { animation-delay: .6s; }
+.asset-card .shot .sound-wave-animation i:nth-child(8) { animation-delay: .5s; }
+.asset-card .shot .sound-wave-animation i:nth-child(9) { animation-delay: .4s; }
+.asset-card .shot .sound-wave-animation i:nth-child(10) { animation-delay: .3s; }
+.asset-card .shot .sound-wave-animation i:nth-child(11) { animation-delay: .2s; }
+.asset-card .shot .sound-wave-animation i:nth-child(12) { animation-delay: .1s; }
+
+@keyframes mediaSoundWave {
+    0%, 100% {
+        height: 15px;
+    }
+
+    50% {
+        height: 60px;
+    }
+}
+/* ================================
+   STOCK PHOTOS ANIMATION
+================================ */
+
+.animated-photo {
+    width: 76px;
+    height: 60px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #ffffff;
+
+    animation: photoFloat 2.2s ease-in-out infinite;
+
+    filter: drop-shadow(0 0 12px rgba(150, 100, 255, 0.45));
+}
+
+.animated-photo svg {
+    width: 62px;
+    height: 62px;
+}
+
+@keyframes photoFloat {
+    0%, 100% {
+        transform: translateY(0) scale(1);
+    }
+
+    50% {
+        transform: translateY(-7px) scale(1.08);
+    }
+}
+
+/* ================================
+   STOCK VIDEOS ANIMATION
+================================ */
+
+.animated-video {
+    width: 82px;
+    height: 64px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    color: #ffffff;
+
+    animation: videoPulse 1.8s ease-in-out infinite;
+
+    filter: drop-shadow(0 0 12px rgba(150, 100, 255, 0.45));
+}
+
+.animated-video svg {
+    width: 68px;
+    height: 68px;
+}
+
+@keyframes videoPulse {
+    0%, 100% {
+        transform: scale(1);
+        opacity: 0.8;
+    }
+
+    50% {
+        transform: scale(1.12);
+        opacity: 1;
+    }
+}
+  
+
+/* ==========================================================
+   MOBILE RESPONSIVE FIX — MediaDownloadX
+   Fixes horizontal overflow, search bars, media grids,
+   downloader URL row and mobile typography.
+   ========================================================== */
+
+html, body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+img, video, iframe, svg {
+    max-width: 100%;
+}
+
+@media (max-width: 700px) {
+
+    /* ---------- GLOBAL CONTAINER ---------- */
+    .container {
+        width: calc(100% - 32px);
+        max-width: none;
+    }
+
+    /* ---------- HEADER ---------- */
+    .nav-wrap {
+        height: 64px;
+        gap: .6rem;
+    }
+
+    .logo-text {
+        font-size: 1.05rem;
+    }
+
+    .logo-mark {
+        width: 40px;
+        height: 40px;
+    }
+
+    .nav-toggle {
+        width: 42px;
+        height: 42px;
+        margin-left: auto;
+    }
+
+    /* ---------- PAGE HEADINGS ---------- */
+    .page-head {
+        width: 100%;
+        max-width: 100%;
+        margin: 2.2rem 0 1.5rem;
+        overflow: visible;
+    }
+
+    .page-head h2 {
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+        word-break: normal;
+        font-size: clamp(1.8rem, 8vw, 2.5rem);
+        line-height: 1.15;
+    }
+
+    .page-head p {
+        width: 100%;
+        max-width: 100%;
+        font-size: .98rem;
+        line-height: 1.65;
+    }
+
+    /* ---------- VIDEO / MP3 URL AREA ---------- */
+    .url-row {
+        width: 100%;
+        max-width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .75rem;
+    }
+
+    .url-row .dl-panel,
+    .dl-panel {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0;
+        padding: 9px 10px !important;
+    }
+
+    .dl-panel .field {
+        width: 100%;
+        min-width: 0;
+        min-height: 52px !important;
+        height: 52px !important;
+        padding: 0 13px !important;
+    }
+
+    .dl-panel .field input {
+        min-width: 0;
+        width: 100%;
+        height: 52px !important;
+        font-size: .95rem;
+    }
+
+   .link-hint {
+    width: 100% !important;
+    height: 52px !important;
+    flex: 0 0 52px !important;
+    padding: 0 18px !important;
+   margin: 0 0 8px 0 !important;
+    transform: none !important;
+}
+
+    /* ---------- SEARCH TOOLBARS ---------- */
+    .lib-toolbar,
+    #video .lib-toolbar {
+        width: 100%;
+        max-width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .75rem;
+        padding: .9rem;
+    }
+
+    .lib-toolbar .field,
+    #video .lib-toolbar .field {
+        width: 100%;
+        min-width: 0 !important;
+        flex: none;
+    }
+
+    .lib-toolbar .field input,
+    #video .lib-toolbar .field input {
+        width: 100%;
+        min-width: 0;
+        font-size: .95rem;
+    }
+
+    #photoSearchBtn,
+    #videoSearchBtn {
+        width: 100% !important;
+        min-width: 0;
+        margin: 0 !important;
+        min-height: 50px;
+    }
+
+    #video .lib-toolbar #videoCats {
+        flex-basis: auto;
+        width: 100%;
+    }
+
+    /* ---------- FILTER CHIPS ---------- */
+    #photoCats,
+    #videoCats,
+    #sfxCats {
+        width: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: .55rem;
+        margin-top: .2rem;
+        margin-bottom: .2rem;
+    }
+
+    #photoCats .chip-btn,
+    #videoCats .chip-btn,
+    #sfxCats .chip-btn {
+        min-width: 0;
+        padding: .65rem .95rem;
+        font-size: .86rem;
+    }
+
+    /* ---------- PHOTO GRID ---------- */
+    #photos .lib-grid {
+        column-count: 1 !important;
+        column-gap: 0;
+        display: block;
+        width: 100%;
+    }
+
+    #photos .photo-card {
+        display: block;
+        width: 100%;
+        margin: 0 0 1rem;
+        break-inside: avoid;
+    }
+
+    #photos .lib-shot {
+        width: 100%;
+        max-height: none;
+    }
+
+    #photos .lib-shot img {
+        width: 100%;
+        height: auto;
+        max-height: 520px;
+        object-fit: contain;
+        display: block;
+    }
+
+    #photos .lib-body {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #photos .lib-info {
+        min-width: 0;
+    }
+
+    #photos .lib-info strong,
+    #photos .lib-info span {
+        overflow-wrap: anywhere;
+    }
+
+    /* ---------- VIDEO GRID ---------- */
+    #video .lib-grid {
+        column-count: 1 !important;
+        column-gap: 0;
+        display: block !important;
+        width: 100%;
+    }
+
+    #video .video-card {
+        display: block !important;
+        width: 100%;
+        margin: 0 0 1rem;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    #video .lib-shot {
+        width: 100%;
+        height: auto !important;
+        aspect-ratio: auto !important;
+        overflow: hidden;
+    }
+
+    #video .lib-shot video {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 520px;
+        display: block;
+        object-fit: contain;
+    }
+
+    #video .lib-body {
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* ---------- YOUTUBE / MEDIA INFO CARD ---------- */
+    .youtube-video-card,
+    #mediaInfoCard {
+        width: 100%;
+        max-width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .youtube-video-preview,
+    #mediaInfoCard .youtube-video-preview {
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        max-height: 360px;
+    }
+
+    .youtube-video-preview img,
+    #mediaInfoCard .youtube-video-preview img {
+        width: 100%;
+        height: auto;
+        max-height: 360px;
+        object-fit: contain;
+    }
+
+    .youtube-video-info,
+    #mediaInfoCard .youtube-video-info {
+        width: 100%;
+        min-width: 0;
+        padding: 20px !important;
+    }
+
+    .youtube-info-download {
+        width: 100%;
+    }
+
+    .youtube-quality-list {
+        width: 100%;
+    }
+
+    .youtube-quality-list button {
+        flex: 1 1 auto;
+    }
+
+    /* ---------- SFX ---------- */
+    .sfx-list {
+        width: 100%;
+    }
+
+    .sfx-row {
+        gap: .7rem;
+        padding: .85rem .8rem;
+        flex-wrap: wrap;
+    }
+
+    .sfx-info {
+        min-width: 0;
+        flex: 1 1 calc(100% - 55px);
+    }
+
+    .sfx-info strong,
+    .sfx-info span {
+        overflow-wrap: anywhere;
+    }
+
+    .sfx-time {
+        margin-left: auto;
+    }
+
+    /* ---------- LICENSE STRIP ---------- */
+    .license-strip {
+        width: 100%;
+        padding: 1rem;
+        gap: .8rem;
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    /* ---------- FOOTER ---------- */
+    .footer-grid,
+    .footer-bottom {
+        width: 100%;
+    }
+
+    .footer-bottom {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    /* ---------- PREVENT LONG TEXT FROM CREATING OVERFLOW ---------- */
+    .page,
+    .page > .container,
+    .glass,
+    .card-body,
+    .lib-card {
+        min-width: 0;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 420px) {
+    .container {
+        width: calc(100% - 24px);
+    }
+
+    .logo-text {
+        font-size: .98rem;
+    }
+
+    .logo-mark {
+        width: 38px;
+        height: 38px;
+    }
+
+    .page-head h2 {
+        font-size: 1.85rem;
+    }
+
+    .page-head p {
+        font-size: .92rem;
+    }
+
+    .chip {
+        font-size: .82rem;
+    }
+
+    .lib-card {
+        padding: .75rem;
+    }
+}
+#photos .res-badge,
+#video .res-badge {
+    display: none !important;
+}
+.youtube-quality-list button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 72px;
+    height: 48px;
+
+    padding: 4px 9px;
+    gap: 1px;
+}
+
+.quality-main {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+
+ .quality-size {
+    font-size: 9px;
+    font-weight: 500;
+    margin-top: 4px;
+    opacity: 0.8;
+    line-height: 1;
+}
+.media-file-size {
+    color: #a8afd8;
+    font-size: 13px;
+    font-weight: 500;
+    margin-top: 4px;
+}
+
+</style>
+</head>
+<body>
+
+  <!-- decorative drifting specks -->
+  <div class="fx" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+  <!-- ================= HEADER / NAVIGATION ================= -->
+  <header class="site-header">
+    <div class="container nav-wrap">
+
+      <a href="#home" class="logo" data-page="home" aria-label="MediaDownloadX home">
+        <span class="logo-mark">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        </span>
+        <span class="logo-text">MediaDownload<em>X</em></span>
+      </a>
+
+      <nav id="mainNav" aria-label="Main navigation">
+        <ul class="nav-links">
+          
+          <li><a href="#downloader" data-page="downloader">Video Downloader</a></li>
+          <li><a href="#mp3"        data-page="mp3">MP3 Converter</a></li>
+          <li><a href="#sfx"        data-page="sfx">Sound Effects</a></li>
+          <li><a href="#photos"     data-page="photos">Photos</a></li>
+          <li><a href="#video"      data-page="video">Video</a></li>
+          <li><a href="#contact"    data-page="contact">Contact</a></li>
+        </ul>
+      </nav>
+
+      <button class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="mainNav" aria-label="Toggle menu">
+        <svg class="ic-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <svg class="ic-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+    </div>
+  </header>
+
+  <main>
+
+    
+           
+    <!-- ================= PAGE: VIDEO DOWNLOADER ================= -->
+    <section class="page" id="downloader">
+      <div class="container">
+        <div class="page-head">
+          <span class="kicker">Video Downloader</span>
+          <h2>Save Any Video as MP4 — Up to 4K</h2>
+          <p>Grab videos from 60+ platforms in the resolution you want. Choose a quality below, paste your link, and let MediaDownloadX handle the rest.</p>
+          
+        </div>
+        <div class="url-row">
+
+    <div class="dl-panel">
+        <div class="field">
+            <svg viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+            </svg>
+
+            <input type="url"
+                   class="url"
+                   placeholder="Paste a video URL..."
+                   aria-label="Video URL">
+        </div>
+    </div>
+    
+
+    <button type="button"
+            class="link-hint"
+            onclick="document.querySelector('.url').focus()">
+        Link here ↑
+    </button>
+    </div>
+
+
+        <!-- YOUTUBE VIDEO INFO CARD -->
+<div id="youtubeInfoCard" class="youtube-video-card" style="display: none;">
+
+    <!-- LEFT: Thumbnail -->
+    <div class="youtube-video-preview">
+        <img id="youtubeThumbnail" src="" alt="Video Thumbnail">
+    </div>
+
+    <!-- RIGHT: Video Information -->
+    <div class="youtube-video-info">
+
+        <h3 id="youtubeTitle">Video Title</h3>
+
+        <p id="youtubeDuration">Duration: --:--</p>
+
+        <div class="available-quality-title">
+            Available Quality
+        </div>
+
+        <div id="youtubeQualities" class="youtube-quality-list">
+        </div>
+
+        <button
+            id="youtubeInfoDownloadButton"
+            type="button"
+            class="btn btn-primary youtube-info-download">
+
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+
+            </svg>
+
+            Download Video
+        </button>
+    </div>
+</div>
+
+<!-- OTHER MEDIA DOWNLOADER -->
+<div id="mediaInfoCard" class="youtube-video-card" style="display: none;">
+
+    <!-- LEFT: Thumbnail -->
+    <div class="youtube-video-preview">
+        <img id="mediaThumbnail" src="" alt="Media Thumbnail">
+    </div>
+
+    <!-- RIGHT: Media Information -->
+    <div class="youtube-video-info">
+
+        <h3 id="mediaTitle">Media Title</h3>
+
+        <p id="mediaDuration">Duration: --:--</p>
+
+        <div class="available-quality-title">
+            Available Quality
+        </div>
+
+        <div id="mediaQualities" class="youtube-quality-list">
+        </div>
+
+        <button
+            id="mediaDownloadButton"
+            type="button"
+            class="btn btn-primary youtube-info-download">
+
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0-0 1-2-2v-4"></path>
+
+                <polyline points="7 10 12 15 17 10"></polyline>
+
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+
+            </svg>
+
+            Download Video
+
+        </button>
+
+    </div>
+</div>
+
+        <div class="two-col">
+          <div class="glass box">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+              Supported platforms
+            </h3>
+            <div class="chip-cloud">
+              <span class="chip"><span class="dot"></span>YouTube</span>
+              <span class="chip"><span class="dot"></span>TikTok</span>
+              <span class="chip"><span class="dot"></span>Instagram Reels</span>
+              <span class="chip"><span class="dot"></span>X / Twitter</span>
+              <span class="chip"><span class="dot"></span>Facebook</span>
+              <span class="chip"><span class="dot"></span>Vimeo</span>
+              <span class="chip"><span class="dot"></span>Twitch</span>
+              <span class="chip"><span class="dot"></span>Dailymotion</span>
+              <span class="chip"><span class="dot"></span>Pinterest</span>
+              <span class="chip"><span class="dot"></span>Reddit</span>
+            </div>
+          </div>
+          <div class="glass box">
+            <h3>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+              Why download here
+            </h3>
+            <ul class="check-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Up to 4K resolution when the source allows it</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No watermarks added — ever</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Unlimited downloads, completely free</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Works on desktop, tablet and mobile</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PAGE: MP3 CONVERTER ================= -->
+    <section class="page" id="mp3">
+      <div class="container">
+        <div class="page-head">
+          <span class="kicker">MP3 Converter</span>
+          <h2>Turn Any Video Into Clean MP3 Audio</h2>
+          <p>Extract soundtracks, podcasts and clips in studio-friendly MP3. Pick your bitrate, paste the link, done.</p>
+        </div>
+
+        <div class="url-row">
+
+    <div class="dl-panel">
+        <div class="field">
+
+            <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+
+                <path d="M10 13a5 5 0 0 0 7.07.07l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.72"></path>
+                <path d="M14 11a5 5 0 0 0-7.07-.07l-3 3A5 5 0 0 0 11 21l1.72-1.72"></path>
+
+            </svg>
+
+            <input
+                type="url"
+                class="url"
+                placeholder="Paste a video URL to convert…"
+                aria-label="Video URL for MP3 conversion">
+
+        </div>
+    </div>
+
+    <button class="link-hint">
+        Link here ↑
+    </button>
+
+</div>
+<!-- MP3 INFO CARD -->
+<div id="mp3InfoCard" class="youtube-video-card" style="display: none;">
+
+    <!-- LEFT: Thumbnail -->
+    <div class="youtube-video-preview">
+        <img
+            id="mp3Thumbnail"
+            src=""
+            alt="Audio Thumbnail">
+    </div>
+
+    <!-- RIGHT: Audio Information -->
+    <div class="youtube-video-info">
+
+        <h3 id="mp3Title">Media Title</h3>
+
+        <p id="mp3Duration">Duration: --:--</p>
+
+        <div class="available-quality-title">
+            Audio Format
+        </div>
+
+        <p style="color:#aaa; font-size:14px;">
+            MP3 Audio
+        </p>
+     
+<div id="mp3FileSize" class="media-file-size">
+File Size: --
+</div>
+
+        <button
+            id="mp3DownloadButton"
+            type="button"
+            class="btn btn-primary youtube-info-download">
+
+            <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round">
+
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+
+            </svg>
+
+            Download MP3
+
+        </button>
+
+    </div>
+
+</div>
+
+        <div class="mini-cards">
+          <div class="mini-card glass">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="9" x2="4" y2="15"/><line x1="8" y1="5" x2="8" y2="19"/><line x1="12" y1="2" x2="12" y2="22"/><line x1="16" y1="6" x2="16" y2="18"/><line x1="20" y1="10" x2="20" y2="14"/></svg></div>
+            <h4>Full-fidelity audio</h4>
+            <p>Extracts audio at up to 320 kbps so nothing gets lost from the original track.</p>
+          </div>
+          <div class="mini-card glass">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+            <h4>Smart file naming</h4>
+            <p>Files are named after the video title automatically, so your library stays tidy.</p>
+          </div>
+          <div class="mini-card glass">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></div>
+            <h4>Batch conversion</h4>
+            <p>Queue multiple links at once — arriving together with the Python backend.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PAGE: SOUND EFFECTS ================= -->
+    <section class="page" id="sfx">
+      <div class="container">
+        <div class="page-head">
+          <span class="kicker">Sound Effects</span>
+          <h2>50,000+ Royalty-Free Sounds</h2>
+          <p>Every sound is cleared for games, videos, apps and streams. Preview a sample below — the full library unlocks with the backend.</p>
+        </div>
+
+        <div class="lib-toolbar glass">
+          <div class="field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="sfxSearch" placeholder="Search sounds…" aria-label="Search sound effects">
+          </div>
+          <div class="chip-group" id="sfxCats" role="group" aria-label="Filter by category">
+            <button type="button" class="chip chip-btn active" data-cat="all">All</button>
+            <button type="button" class="chip chip-btn" data-cat="game">Game</button>
+            <button type="button" class="chip chip-btn" data-cat="nature">Nature</button>
+            <button type="button" class="chip chip-btn" data-cat="ui">UI</button>
+            <button type="button" class="chip chip-btn" data-cat="cinematic">Cinematic</button>
+          </div>
+          <span class="lib-count" id="sfxCount">10 sounds</span>
+        </div>
+
+        <ul class="sfx-list glass" id="sfxList">
+         
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= PAGE: PHOTOS ================= -->
+    <section class="page" id="photos">
+      <div class="container">
+
+        <div class="page-head">
+          <span class="kicker">Stock Photos</span>
+          <h2>1M+ High-Res Photos, Royalty-Free</h2>
+          <p>Sharp, color-graded photographs ready for thumbnails, websites, decks and ads. New collections every week — search a sample below.</p>
+        </div>
+
+        <div class="license-strip glass reveal">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Royalty-free</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Commercial use OK</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No credit required</span>
+        </div>
+        <div class="lib-toolbar glass">
+          <div class="field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="photoSearch" placeholder="Search photos…" aria-label="Search photos">
+          </div>
+
+                      <button type="button" id="photoSearchBtn">Search</button>
+          </div>
+
+         
+
+          <div class="chip-group" id="photoCats" role="group" aria-label="Filter photos by orientation">
+    <button type="button" class="chip chip-btn active" data-orientation="">All</button>
+    <button type="button" class="chip chip-btn" data-orientation="portrait">Vertical</button>
+    <button type="button" class="chip chip-btn" data-orientation="landscape">Horizontal</button>
+    <button type="button" class="chip chip-btn" data-orientation="square">Square</button>
+</div>
+
+        <ul class="lib-grid">
+          <li class="photo-card lib-card glass" data-name="mountain sunrise" data-cat="nature">
+            <div class="lib-shot tint-orange">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">6000 × 4000</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Mountain Sunrise</strong><span>Nature</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Mountain Sunrise"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="ocean horizon" data-cat="nature">
+            <div class="lib-shot tint-blue">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">5472 × 3648</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Ocean Horizon</strong><span>Nature</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Ocean Horizon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="neon circuit board" data-cat="tech">
+            <div class="lib-shot tint-purple">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">4000 × 6000</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Neon Circuit Board</strong><span>Technology</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Neon Circuit Board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="minimal workspace" data-cat="tech">
+            <div class="lib-shot tint-blue">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">6000 × 4000</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Minimal Workspace</strong><span>Technology</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Minimal Workspace"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="golden hour portrait" data-cat="people">
+            <div class="lib-shot tint-orange">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">3648 × 5472</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Golden Hour Portrait</strong><span>People</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Golden Hour Portrait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="city commute" data-cat="people">
+            <div class="lib-shot tint-pink">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">4500 × 3000</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>City Commute</strong><span>People</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download City Commute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="team brainstorm" data-cat="business">
+            <div class="lib-shot tint-purple">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">6000 × 4000</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Team Brainstorm</strong><span>Business</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Team Brainstorm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="skyline office" data-cat="business">
+            <div class="lib-shot tint-blue">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">5184 × 3456</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Skyline Office</strong><span>Business</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Skyline Office"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="kyoto lanterns" data-cat="travel">
+            <div class="lib-shot tint-pink">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">4000 × 6000</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Kyoto Lanterns</strong><span>Travel</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Kyoto Lanterns"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="desert road trip" data-cat="travel">
+            <div class="lib-shot tint-orange">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">6000 × 4000</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Desert Road Trip</strong><span>Travel</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Desert Road Trip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="street food market" data-cat="food">
+            <div class="lib-shot tint-pink">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">5472 × 3648</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Street Food Market</strong><span>Food</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Street Food Market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+          <li class="photo-card lib-card glass" data-name="morning coffee flat lay" data-cat="food">
+            <div class="lib-shot tint-orange">
+              <svg class="lib-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+              <span class="mini-badge res-badge">4500 × 4500</span>
+            </div>
+            <div class="lib-body">
+              <div class="lib-info"><strong>Morning Coffee Flat Lay</strong><span>Food</span></div>
+              <button class="icon-btn js-soon" data-toast="Photo downloads unlock when the backend goes live." aria-label="Download Morning Coffee Flat Lay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+            </div>
+          </li>
+        </ul>
+        <div class="load-more-wrap">
+    <button type="button" id="loadMorePhotos" class="btn btn-primary">
+        More Photos
+    </button>
+</div>
+      </div>
+    </section>
+
+    <!-- ================= PAGE: VIDEO (STOCK) ================= -->
+    <section class="page" id="video">
+      <div class="container">
+
+        <div class="page-head">
+          <span class="kicker">Stock Videos</span>
+          <h2>Cinematic 4K/HD Clips, Royalty-Free</h2>
+          <p>Slow aerials, neon cityscapes, macro nature shots and clean corporate b-roll — graded footage that makes any edit look like a trailer. Search a sample below.</p>
+        </div>
+
+        <div class="license-strip glass reveal">
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Royalty-free footage</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>4K &amp; HD downloads</span>
+          <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Safe for monetized content</span>
+        </div>
+        <div class="lib-toolbar glass">
+          <div class="field">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="videoSearch" placeholder="Search videos…" aria-label="Search videos">
+          </div>
+          <button type="button" id="videoSearchBtn" class="lib-search-btn">
+    Search
+</button>
+</div>
+          <div class="chip-group" id="videoCats" role="group" aria-label="Filter videos by orientation">
+    <button type="button" class="chip chip-btn active" data-orientation="">All</button>
+    <button type="button" class="chip chip-btn" data-orientation="portrait">Vertical</button>
+    <button type="button" class="chip chip-btn" data-orientation="landscape">Horizontal</button>
+    <button type="button" class="chip chip-btn" data-orientation="square">Square</button>
+</div>
+          <span class="lib-count" id="videoCount">10 videos</span>
+        
+
+        <ul class="lib-grid">
+      
+         
+        </ul>
+
+<div class="video-load-more">
+    <button id="loadMoreVideos" type="button">
+        More Videos
+    </button>
+</div>
+      </div>
+    </section>
+
+
+    <!-- ================= PAGE: CONTACT ================= -->
+    <section class="page" id="contact">
+      <div class="container">
+        <div class="page-head">
+          <span class="kicker">Contact</span>
+          <h2>Talk to the MediaDownloadX Team</h2>
+          <p>Questions, bug reports, partnership ideas — we read everything and reply fast.</p>
+        </div>
+
+        <div class="contact-grid">
+
+          <div class="glass contact-info">
+            <h3>We're here to help</h3>
+            <p>Send a message and we'll get back to you within one working day.</p>
+
+            <div class="info-row">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 5L2 7"/></svg></span>
+              <div><b>hello@mediadownloadx.com</b><span>Email us anytime</span></div>
+            </div>
+            <div class="info-row">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+              <div><b>Replies within 24 hours</b><span>Monday – Saturday</span></div>
+            </div>
+            <div class="info-row">
+              <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span>
+              <div><b>Worldwide</b><span>Remote team, every timezone</span></div>
+            </div>
+
+            <div class="socials">
+              <button class="icon-btn js-soon" data-toast="Our social profiles go live very soon." aria-label="X / Twitter">
+                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3l-4.9-6.4L6.4 22H3.3l7.3-8.3L2.8 2h6.4l4.4 5.9L18.9 2Zm-1.1 18h1.7L7.1 3.9H5.3L17.8 20Z"/></svg>
+              </button>
+              <button class="icon-btn js-soon" data-toast="Our social profiles go live very soon." aria-label="YouTube">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>
+              </button>
+              <button class="icon-btn js-soon" data-toast="Our social profiles go live very soon." aria-label="Discord">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12a1 1 0 1 0 2 0 1 1 0 0 0-2 0Zm6 0a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z"/><path d="M7 5c3-.8 7-.8 10 0l2 11c-2.5 2-5 2.5-7 2.5S8.5 18 6 16L7 5Z"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <form class="glass contact-form" id="contactForm" novalidate>
+            <div class="form-row">
+              <div>
+                <label class="form-label" for="cName">Name</label>
+                <input class="txt" type="text" id="cName" name="name" placeholder="Your name">
+              </div>
+              <div>
+                <label class="form-label" for="cEmail">Email</label>
+                <input class="txt" type="email" id="cEmail" name="email" placeholder="you@example.com">
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="cTopic">Topic</label>
+              <select class="txt" id="cTopic" name="topic">
+    <option value="General Question">General Question</option>
+    <option value="Bug Report">Bug Report</option>
+    <option value="Feature Request">Feature Request</option>
+    <option value="Download Issue">Download Issue</option>
+    <option value="Sound Effect Issue">Sound Effect Issue</option>
+    <option value="Photo / Video Issue">Photo / Video Issue</option>
+    <option value="Copyright / License">Copyright / License</option>
+    <option value="Partnership">Partnership</option>
+    <option value="Feedback">Feedback</option>
+    <option value="Other">Other</option>
+</select>
+              <div class="topic-chips" style="margin-top:.7rem">
+                <button type="button" class="chip chip-btn" data-topic="Bug report">Report a bug</button>
+                <button type="button" class="chip chip-btn" data-topic="Feature request">Request a feature</button>
+                <button type="button" class="chip chip-btn" data-topic="Partnership">Partner with us</button>
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="cMessage">Message</label>
+              <textarea class="txt" id="cMessage" name="message" rows="5" placeholder="Tell us what's on your mind…"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary" style="justify-self:start">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              Send Message
+            </button>
+          </form>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="#home" class="logo" data-page="home">
+            <span class="logo-mark">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </span>
+            <span class="logo-text">MediaDownload<em>X</em></span>
+          </a>
+          <p>Download any media instantly and grab royalty-free sounds, photos and footage — all in one place.</p>
+          <span class="status-pill"><span class="status-dot"></span>All systems live</span>
+        </div>
+        <div>
+          <h4>Navigate</h4>
+          <ul>
+            <li><a href="#home" data-page="home">Home</a></li>
+            <li><a href="#downloader" data-page="downloader">Video Downloader</a></li>
+            <li><a href="#mp3" data-page="mp3">MP3 Converter</a></li>
+            <li><a href="#contact" data-page="contact">Contact</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4>Creative Assets</h4>
+          <ul>
+            <li><a href="#sfx" data-page="sfx">Sound Effects</a></li>
+            <li><a href="#photos" data-page="photos">Stock Photos</a></li>
+            <li><a href="#video" data-page="video">Stock Video</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 MediaDownloadX. All rights reserved.</span>
+        <span>Made for creators, by creators.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast notification (temporary backend messages) -->
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    /* ==========================================================
+       MediaDownloadX — site script
+       (No backend yet: download/convert buttons show a
+       temporary toast until the Python backend is connected.)
+    ========================================================== */
+    /* ----------safe job IDs ---------- ================================================================================================s=======================01*/
+
+    const API_BASE = window.location.origin;
+
+function makeJobId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'job-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+}
+
+    /* ---------- 1. Page switching (all nav + Browse buttons) ---------- */
+    const pages = document.querySelectorAll('.page');
+
+    function showPage(id) {
+      const target = document.getElementById(id);
+      if (!target || !target.classList.contains('page')) id = 'downloader';
+
+      // show the selected page, hide the others
+      pages.forEach(p => p.classList.toggle('active', p.id === id));
+
+      // update the orange/pink underline on the nav
+      document.querySelectorAll('.nav-links a').forEach(a => {
+        const isActive = a.dataset.page === id;
+        a.classList.toggle('active', isActive);
+        if (isActive) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+      });
+
+      closeNav();
+      window.scrollTo(0, 0);
+    }
+
+    // one handler for everything that has data-page (nav, logo, footer, Browse buttons)
+    document.querySelectorAll('[data-page]').forEach(el => {
+      el.addEventListener('click', e => {
+        e.preventDefault();
+        showPage(el.dataset.page);
+        history.replaceState(null, '', '#' + el.dataset.page);
+      });
+    });
+
+    // support the browser Back button / direct links like #sfx
+    window.addEventListener('hashchange', () => {
+      const id = location.hash.slice(1);
+      const el = document.getElementById(id);
+      if (el && el.classList.contains('page')) showPage(id);
+    });
+
+    /* ---------- 2. Mobile menu ---------- */
+    const navToggle = document.getElementById('navToggle');
+    const mainNav = document.getElementById('mainNav');
+
+    navToggle.addEventListener('click', () => {
+      const open = mainNav.classList.toggle('open');
+      navToggle.classList.toggle('open', open);
+      navToggle.setAttribute('aria-expanded', open);
+    });
+    function closeNav() {
+      mainNav.classList.remove('open');
+      navToggle.classList.remove('open');
+      navToggle.setAttribute('aria-expanded', 'false');
+    }
+    showPage(location.hash.slice(1) || 'downloader');
+
+    /* ---------- 3. Toast messages ---------- */
+    let toastTimer;
+    const toast = document.getElementById('toast');
+    const toastMsg = document.getElementById('toastMsg');
+
+    function showToast(msg) {
+      toastMsg.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 3800);
+    }
+
+    /* ---------- 4. Selectors: quality / bitrate chips ---------- */
+    document.querySelectorAll('.chip-group').forEach(group => {
+      if (group.id && group.id.endsWith('Cats')) return; // library category chips are handled in section 6
+      group.addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        group.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+    });
+
+    /* ---------- 5. Download / Convert buttons (temporary messages) ---------- */
+   
+    // pressing Enter inside a URL field triggers its panel's button
+    document.querySelectorAll('.dl-panel input.url').forEach(inp => {
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          const btn = inp.closest('.dl-panel').querySelector('.js-download');
+          if (btn) btn.click();
+        }
+      });
+    });
+
+    // generic "coming soon" buttons (optional custom text via data-toast)
+    document.querySelectorAll('.js-soon').forEach(btn => {
+      btn.addEventListener('click', () => {
+        showToast(btn.dataset.toast || 'This feature arrives with the upcoming Python backend.');
+      });
+    });
+
+    /* ---------- 6. Library search + category filters ----------
+       One reusable function powers all three libraries:
+       Sound Effects, Photos and Videos. */
+    function setupLibrary(searchId, catsId, rowSelector, countId, label) {
+      const search = document.getElementById(searchId);
+      const cats = document.getElementById(catsId);
+      const rows = document.querySelectorAll(rowSelector);
+      const count = document.getElementById(countId);
+      let activeCat = 'all';
+
+      function apply() {
+        const q = search.value.toLowerCase().trim();
+        let shown = 0;
+        rows.forEach(row => {
+          const okCat = activeCat === 'all' || row.dataset.cat === activeCat;
+          const okText = row.dataset.name.includes(q);
+          const show = okCat && okText;
+          row.style.display = show ? '' : 'none';
+          if (show) shown++;
+        });
+        count.textContent = shown + ' ' + label;
+      }
+
+      search.addEventListener('input', apply);
+      cats.addEventListener('click', e => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        cats.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeCat = btn.dataset.cat;
+        apply();
+      });
+      apply();
+    }
+
+    /* ---------- FREESOUND ---------- */
+
+const sfxList = document.getElementById("sfxList");
+const sfxSearch = document.getElementById("sfxSearch");
+const sfxCount = document.getElementById("sfxCount");
+const sfxCats = document.getElementById("sfxCats");
+
+let currentSfxQuery = "";
+let currentSfxPage = 1;
+
+function formatSfxTime(seconds) {
+    const value = Number(seconds);
+
+    if (!Number.isFinite(value) || value < 0) {
+        return "0:00";
+    }
+
+    const minutes = Math.floor(value / 60);
+    const remaining = value % 60;
+
+    if (remaining < 10) {
+        return `${minutes}:0${remaining.toFixed(1)}`;
+    }
+
+    return `${minutes}:${remaining.toFixed(1)}`;
+}
+
+function getSfxCategory(sound) {
+    const tags = (sound.tags || []).map(tag =>
+        String(tag).toLowerCase()
+    );
+
+    if (
+        tags.some(tag =>
+            ["game", "weapon", "level", "pickup", "arcade"].includes(tag)
+        )
+    ) {
+        return "game";
+    }
+
+    if (
+        tags.some(tag =>
+            ["nature", "rain", "water", "birds", "forest", "ocean"].includes(tag)
+        )
+    ) {
+        return "nature";
+    }
+
+    if (
+        tags.some(tag =>
+            ["ui", "interface", "click", "notification", "button"].includes(tag)
+        )
+    ) {
+        return "ui";
+    }
+
+    if (
+        tags.some(tag =>
+            ["cinematic", "impact", "transition", "whoosh", "trailer"].includes(tag)
+        )
+    ) {
+        return "cinematic";
+    }
+
+    return "all";
+}
+
+function renderSfxSounds(sounds) {
+    sfxList.innerHTML = "";
+
+    sounds.forEach(sound => {
+        const category = getSfxCategory(sound);
+
+        const row = document.createElement("li");
+        row.className = "sfx-row";
+        row.dataset.name = String(sound.name || "").toLowerCase();
+        row.dataset.cat = category;
+        row.dataset.preview = sound.preview || "";
+
+        row.innerHTML = `
+            <button
+                type="button"
+                class="play-btn"
+                aria-label="Play ${sound.name}"
+            >
+                <svg viewBox="0 0 24 24">
+                    <polygon points="6 4 20 12 6 20 6 4"/>
+                </svg>
+            </button>
+
+            <div class="sfx-info">
+                <strong>${sound.name}</strong>
+                <span>
+                    ${sound.username || "Freesound"}
+                </span>
+            </div>
+
+            <span class="sfx-time">
+                ${formatSfxTime(sound.duration)}
+            </span>
+
+            <button
+                type="button"
+                class="icon-btn"
+                aria-label="Download ${sound.name}"
+            >
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                >
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+            </button>
+        `;
+
+        sfxList.appendChild(row);
+    });
+
+    sfxCount.textContent = `${sounds.length} sounds`;
+}
+
+async function loadSfx(query = "") {
+    try {
+        sfxList.innerHTML = `
+            <li class="sfx-row">
+                <div class="sfx-info">
+                    <strong>Loading sounds...</strong>
+                    <span>Please wait</span>
+                </div>
+            </li>
+        `;
+
+        const url =
+            `/api/sfx?query=${encodeURIComponent(query)}` +
+            `&page=${currentSfxPage}`;
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error("Failed to load sounds");
+        }
+
+        const data = await response.json();
+
+        if (!data.success) {
+            throw new Error(data.error || "Freesound API error");
+        }
+
+        renderSfxSounds(data.sounds);
+
+    } catch (error) {
+        console.error("SFX error:", error);
+
+        sfxList.innerHTML = `
+            <li class="sfx-row">
+                <div class="sfx-info">
+                    <strong>Could not load sounds</strong>
+                    <span>${error.message}</span>
+                </div>
+            </li>
+        `;
+
+        sfxCount.textContent = "0 sounds";
+    }
+}
+
+/* Load sounds automatically when the page starts */
+loadSfx();
+
+/* Search */
+let sfxSearchTimer;
+
+sfxSearch.addEventListener("input", () => {
+    clearTimeout(sfxSearchTimer);
+
+    sfxSearchTimer = setTimeout(() => {
+        currentSfxQuery = sfxSearch.value.trim();
+        currentSfxPage = 1;
+
+        loadSfx(currentSfxQuery);
+    }, 500);
+});
+
+
+
+/* ---------- SFX PLAY / PAUSE ---------- */
+
+let currentSfxAudio = null;
+let currentSfxButton = null;
+
+function setPlayIcon(button) {
+    button.innerHTML = `
+        <svg viewBox="0 0 24 24">
+            <polygon points="6 4 20 12 6 20 6 4"/>
+        </svg>
+    `;
+}
+
+function setPauseIcon(button) {
+    button.innerHTML = `
+        <svg viewBox="0 0 24 24">
+            <rect x="6" y="5" width="4" height="14"></rect>
+            <rect x="14" y="5" width="4" height="14"></rect>
+        </svg>
+    `;
+}
+
+sfxList.addEventListener("click", async (e) => {
+
+    const button = e.target.closest(".play-btn");
+
+    if (!button) return;
+
+    const row = button.closest(".sfx-row");
+
+    if (!row) return;
+
+    const previewUrl = row.dataset.preview;
+
+    if (!previewUrl) {
+        showToast("Preview is not available for this sound.");
+        return;
+    }
+
+
+    
+    /* Same sound → Pause / Resume */
+    if (currentSfxAudio && currentSfxButton === button) {
+
+        if (currentSfxAudio.paused) {
+            try {
+                await currentSfxAudio.play();
+                setPauseIcon(button);
+            } catch (error) {
+                console.error("Audio play error:", error);
+            }
+        } else {
+            currentSfxAudio.pause();
+            setPlayIcon(button);
+        }
+
+        return;
+    }
+
+    /* Stop previous sound */
+    if (currentSfxAudio) {
+        currentSfxAudio.pause();
+        currentSfxAudio.currentTime = 0;
+
+        if (currentSfxButton) {
+            setPlayIcon(currentSfxButton);
+        }
+    }
+
+    /* Create new audio */
+    currentSfxAudio = new Audio(previewUrl);
+    currentSfxButton = button;
+
+    currentSfxAudio.addEventListener("ended", () => {
+        setPlayIcon(button);
+        currentSfxAudio = null;
+        currentSfxButton = null;
+    });
+
+    try {
+        await currentSfxAudio.play();
+        setPauseIcon(button);
+    } catch (error) {
+        console.error("Audio play error:", error);
+        showToast("Could not play this sound.");
+        setPlayIcon(button);
+    }
+});
+
+    /*setupLibrary('photoSearch', 'photoCats', '.photo-card', 'photoCount', 'photos');====================================================================
+    setupLibrary('videoSearch', 'videoCats', '.video-card', 'videoCount', 'videos'); */
+
+    /* ---------- 7. Contact form ---------- */
+    document.getElementById('contactForm').addEventListener('submit', async e => {
+
+    e.preventDefault();
+
+    const form = e.target;
+
+    const name =
+        form.name.value.trim();
+
+    const email =
+        form.email.value.trim();
+
+    const topic =
+        form.topic.value.trim();
+
+    const message =
+        form.message.value.trim();
+
+    if (!name || !email || !message) {
+
+        showToast(
+            'Please fill in your name, email and message.'
+        );
+
+        return;
+    }
+
+    if (!email.includes('@') || !email.includes('.')) {
+
+        showToast(
+            'Please enter a valid email address.'
+        );
+
+        return;
+    }
+
+    try {
+
+        const response =
+    await fetch(`${API_BASE}/api/contact`, {
+
+                method: 'POST',
+
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+
+                body: JSON.stringify({
+                    name,
+                    email,
+                    topic,
+                    message
+                })
+
+            });
+
+        const data =
+            await response.json();
+
+        if (!response.ok || !data.success) {
+
+            showToast(
+                data.message ||
+                'Message could not be sent.'
+            );
+
+            return;
+        }
+
+        showToast(
+            'Message sent successfully!'
+        );
+
+        form.reset();
+
+    } catch (error) {
+
+        console.error(
+            'Contact form error:',
+            error
+        );
+
+        showToast(
+            'Unable to send message. Please try again.'
+        );
+    }
+
+});
+
+/* ---------- SFX DOWNLOAD ---------- */
+
+sfxList.addEventListener("click", async (e) => {
+
+    const button = e.target.closest(".icon-btn");
+
+    if (!button) return;
+
+    const row = button.closest(".sfx-row");
+
+    if (!row) return;
+
+    const previewUrl = row.dataset.preview;
+
+    if (!previewUrl) {
+        showToast("Download is not available for this sound.");
+        return;
+    }
+
+    const name =
+        row.querySelector(".sfx-info strong")?.textContent ||
+        "sound-effect";
+
+    const filename =
+        name
+            .replace(/[<>:"/\\|?*]+/g, "")
+            .replace(/\s+/g, " ")
+            .trim() + ".mp3";
+
+    const downloadUrl =
+    `${API_BASE}/api/sfx-download?url=${encodeURIComponent(previewUrl)}` +
+    `&filename=${encodeURIComponent(filename)}`;
+
+    try {
+
+        /* Start loading animation */
+        button.classList.remove("is-complete");
+        button.classList.add("is-downloading");
+
+        /* Download file */
+        const response = await fetch(downloadUrl);
+
+        if (!response.ok) {
+            throw new Error("Download failed");
+        }
+
+        const blob = await response.blob();
+
+        /* Create temporary download link */
+        const blobUrl = URL.createObjectURL(blob);
+
+        const link = document.createElement("a");
+
+        link.href = blobUrl;
+        link.download = filename;
+
+        document.body.appendChild(link);
+        link.click();
+
+        link.remove();
+
+        URL.revokeObjectURL(blobUrl);
+
+        /* Download completed */
+        button.classList.remove("is-downloading");
+        button.classList.add("is-complete");
+
+        /* Show success */
+        showToast("Sound downloaded successfully.");
+
+        /* Back to normal button */
+        setTimeout(() => {
+            button.classList.remove("is-complete");
+
+        }, 1500);
+
+    } catch (error) {
+
+        console.error("SFX download error:", error);
+
+        button.classList.remove("is-downloading");
+
+        showToast("Could not download this sound.");
+    }
+});
+
+    // topic shortcut chips pre-select the dropdown value
+    document.querySelectorAll('.topic-chips .chip-btn').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.getElementById('cTopic').value = chip.dataset.topic;
+      });
+    });
+
+    /* ---------- 8. Image safety for 1.png / 2.png / 3.png ----------
+       If an image file is missing, a matching gradient icon is shown
+       instead of a broken-image symbol. */
+    document.querySelectorAll('.shot img').forEach(img => {
+      const hide = () => img.remove();
+      if (img.complete && img.naturalWidth === 0) hide();
+      else img.addEventListener('error', hide);
+    });
+let photoPage = 1;
+let currentPhotoOrientation = "";
+
+async function loadPexelsPhotos() {
+
+    const grid =
+        document.querySelector("#photos .lib-grid");
+
+    if (!grid) return;
+
+    grid.classList.add("media-loading");
+
+    try {
+
+        const query =
+            document.getElementById("photoSearch").value.trim();
+
+        let url = `/api/photos?page=${photoPage}`;
+
+        if (query) {
+            url += `&query=${encodeURIComponent(query)}`;
+        }
+
+        if (currentPhotoOrientation) {
+            url += `&orientation=${encodeURIComponent(currentPhotoOrientation)}`;
+        }
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error("Photo API failed: " + response.status);
+        }
+
+        const data = await response.json();
+
+        const grid =
+            document.querySelector("#photos .lib-grid");
+
+        if (!grid) return;
+
+        if (photoPage === 1) {
+            grid.innerHTML = "";
+        }
+
+        if (!data.photos || data.photos.length === 0) {
+
+            if (photoPage === 1) {
+                grid.innerHTML = `
+                    <p style="padding:30px; opacity:.7;">
+                        No photos found for this orientation.
+                    </p>
+                `;
+            }
+
+            return;
+        }
+
+        data.photos.forEach(photo => {
+
+            const card = document.createElement("li");
+
+            card.className =
+                "photo-card lib-card glass";
+
+            card.innerHTML = `
+                <div
+                    class="lib-shot"
+                    style="aspect-ratio:${photo.width}/${photo.height};"
+                >
+                    <img
+                        src="${photo.src.large}"
+                        alt="${photo.alt || 'Pexels Photo'}"
+                    >
+
+                    <span class="mini-badge res-badge">
+                        ${photo.width} × ${photo.height}
+                    </span>
+                </div>
+
+                <div class="lib-body">
+
+                    <div class="lib-info">
+                        <strong>
+                            ${photo.alt || "Pexels Photo"}
+                        </strong>
+
+                        <span>
+                            ${photo.photographer}
+                        </span>
+                    </div>
+
+                    <a
+                        class="icon-btn"
+                        href="/api/download?url=${encodeURIComponent(photo.src.original)}"
+                        download
+                    >
+                        ↓
+                    </a>
+
+                </div>
+            `;
+
+            grid.appendChild(card);
+        });
+
+        const count =
+            document.getElementById("photoCount");
+
+        if (count) {
+            count.textContent =
+                `${grid.children.length} photos`;
+        }
+
+       } catch (error) {
+
+        console.error(
+            "Photo loading failed:",
+            error
+        );
+
+    } finally {
+
+        grid.classList.remove("media-loading");
+
+    }
+}
+
+
+/* ---------- PHOTO SEARCH ---------- */
+
+document
+    .getElementById("photoSearchBtn")
+    ?.addEventListener("click", async () => {
+
+        const button =
+            document.getElementById("photoSearchBtn");
+
+        button.classList.add("is-searching");
+
+        photoPage = 1;
+
+        await loadPexelsPhotos();
+
+        button.classList.remove("is-searching");
+
+    });
+
+
+/* Enter key search */
+
+document
+    .getElementById("photoSearch")
+    ?.addEventListener("keydown", event => {
+
+        if (event.key === "Enter") {
+
+            photoPage = 1;
+            loadPexelsPhotos();
+
+        }
+
+    });
+
+
+/* ---------- PHOTO ORIENTATION ---------- */
+
+document
+    .getElementById("photoCats")
+    ?.addEventListener("click", event => {
+
+        const button =
+            event.target.closest(".chip-btn");
+
+        if (!button) return;
+
+        document
+            .querySelectorAll("#photoCats .chip-btn")
+            .forEach(btn => {
+                btn.classList.remove("active");
+            });
+
+        button.classList.add("active");
+
+        currentPhotoOrientation =
+            button.dataset.orientation || "";
+
+        photoPage = 1;
+
+        loadPexelsPhotos();
+
+    });
+
+
+/* ---------- LOAD MORE PHOTOS ---------- */
+
+document
+    .getElementById("loadMorePhotos")
+    ?.addEventListener("click", () => {
+
+        photoPage++;
+
+        loadPexelsPhotos();
+
+    });
+
+
+loadPexelsPhotos();
+
+// ================= VIDEO LIBRARY =================
+
+
+let videoPage = 1;
+let currentVideoQuery = "";
+let currentVideoOrientation = "";
+
+async function loadPexelsVideos() {
+
+    const grid =
+        document.querySelector("#video .lib-grid");
+
+    if (!grid) return;
+
+    grid.classList.add("media-loading");
+
+    try {
+        if (!grid) return;
+
+        const searchBox =
+            document.getElementById("videoSearch");
+
+        const query =
+            searchBox
+                ? searchBox.value.trim()
+                : "";
+
+        currentVideoQuery = query;
+
+        let url =
+            `/api/videos?page=${videoPage}`;
+
+        if (query) {
+            url += `&query=${encodeURIComponent(query)}`;
+        }
+
+        if (currentVideoOrientation) {
+            url += `&orientation=${encodeURIComponent(currentVideoOrientation)}`;
+        }
+
+        const response = await fetch(url);
+
+        if (!response.ok) {
+            throw new Error(
+                "Video API failed: " + response.status
+            );
+        }
+
+        const data = await response.json();
+
+        if (videoPage === 1) {
+            grid.innerHTML = "";
+        }
+
+        if (!data.videos || data.videos.length === 0) {
+
+            if (videoPage === 1) {
+                grid.innerHTML = `
+                    <p style="padding:30px; opacity:.7;">
+                        No videos found for this orientation.
+                    </p>
+                `;
+            }
+
+            return;
+        }
+
+        data.videos.forEach(video => {
+
+            const files =
+                video.video_files || [];
+
+            if (!files.length) return;
+
+            /*
+             * Highest available resolution
+             * for the selected orientation.
+             */
+            const videoFile =
+                [...files].sort(
+                    (a, b) =>
+                        (b.width * b.height) -
+                        (a.width * a.height)
+                )[0];
+
+            const videoUrl =
+                videoFile.link;
+
+            const videoWidth =
+                videoFile.width || 1280;
+
+            const videoHeight =
+                videoFile.height || 720;
+
+            const poster =
+                video.image || "";
+
+            const duration =
+                formatVideoDuration(
+                    video.duration
+                );
+
+            const card =
+                document.createElement("li");
+
+            card.className =
+                "video-card lib-card glass";
+
+            card.innerHTML = `
+                <div class="lib-shot">
+
+                    <video
+                        src="${videoUrl}"
+                        poster="${poster}"
+                        muted
+                        autoplay
+                        loop
+                        playsinline
+                        preload="metadata"
+                        style="
+                            width:100%;
+                            height:auto;
+                            aspect-ratio:${videoWidth}/${videoHeight};
+                            display:block;
+                            object-fit:contain;
+                        "
+                    ></video>
+
+                    <span class="mini-badge res-badge">
+                        ${videoWidth} × ${videoHeight}
+                    </span>
+
+                    <span class="mini-badge dur-badge">
+                        ${duration}
+                    </span>
+
+                </div>
+
+                <div class="lib-body">
+
+                    <div class="lib-info">
+                        <strong>Pexels Video</strong>
+                        <span>Stock Video</span>
+                    </div>
+
+                    <a
+                        class="icon-btn"
+                        href="${videoUrl}"
+                        target="_blank"
+                        rel="noopener"
+                        aria-label="Open video"
+                    >
+                        ↓
+                    </a>
+
+                </div>
+            `;
+
+            grid.appendChild(card);
+
+        });
+
+        const count =
+            document.getElementById("videoCount");
+
+        if (count) {
+            count.textContent =
+                `${grid.children.length} videos`;
+        }
+
+      } catch (error) {
+
+        console.error(
+            "Video loading failed:",
+            error
+        );
+
+    } finally {
+
+        grid.classList.remove("media-loading");
+
+    }
+}
+
+// ================= VIDEO SEARCH =================
+
+/* ---------- VIDEO SEARCH ---------- */
+
+document
+    .getElementById("videoSearchBtn")
+    ?.addEventListener("click", async () => {
+
+        const button =
+            document.getElementById("videoSearchBtn");
+
+        button.classList.add("is-searching");
+
+        videoPage = 1;
+
+        await loadPexelsVideos();
+
+        button.classList.remove("is-searching");
+
+    });
+
+document
+    .getElementById("videoSearch")
+    ?.addEventListener("keydown", event => {
+
+        if (event.key === "Enter") {
+
+            videoPage = 1;
+            loadPexelsVideos();
+
+        }
+
+    });
+
+
+/* ---------- VIDEO ORIENTATION ---------- */
+
+document
+    .getElementById("videoCats")
+    ?.addEventListener("click", event => {
+
+        const button =
+            event.target.closest(".chip-btn");
+
+        if (!button) return;
+
+        document
+            .querySelectorAll("#videoCats .chip-btn")
+            .forEach(btn => {
+                btn.classList.remove("active");
+            });
+
+        button.classList.add("active");
+
+        currentVideoOrientation =
+            button.dataset.orientation || "";
+
+        videoPage = 1;
+
+        loadPexelsVideos();
+
+    });
+
+
+/* ---------- SFX CATEGORY API FILTER ---------- */
+
+sfxCats.addEventListener("click", (e) => {
+
+    const button = e.target.closest(".chip-btn");
+
+    if (!button) return;
+
+    /* Active button update */
+    sfxCats.querySelectorAll(".chip-btn").forEach(btn => {
+        btn.classList.remove("active");
+    });
+
+    button.classList.add("active");
+
+    /* Get selected category */
+    const category = button.dataset.cat;
+
+    const categoryQueries = {
+        all: "sound effect",
+        game: "game sound effect",
+        nature: "nature sound effect",
+        ui: "ui interface sound effect",
+        cinematic: "cinematic sound effect"
+    };
+
+    const query = categoryQueries[category] || "sound effect";
+
+    currentSfxQuery = query;
+    currentSfxPage = 1;
+
+    /* Load new API results */
+    loadSfx(query);
+});
+// ================= AUTO LOAD =================
+
+// Page එක open වෙනකොට videos automatically load වෙනවා
+loadPexelsVideos();
+function resizeVideoGrid() {
+    const grid = document.querySelector("#video .lib-grid");
+
+    if (!grid) return;
+
+    const cards = grid.querySelectorAll(".video-card");
+
+    cards.forEach(card => {
+        const video = card.querySelector("video");
+
+        if (!video) return;
+
+        if (video.videoWidth && video.videoHeight) {
+            const ratio = video.videoWidth / video.videoHeight;
+
+            card.style.aspectRatio = ratio;
+        }
+    });
+}
+
+// ================= DURATION =================
+
+function formatVideoDuration(seconds) {
+
+    if (!seconds) {
+        return "0:00";
+    }
+
+    const minutes =
+        Math.floor(seconds / 60);
+
+    const sec =
+        Math.floor(seconds % 60)
+            .toString()
+            .padStart(2, "0");
+
+    return `${minutes}:${sec}`;
+}
+// ================= MORE VIDEOS =================
+
+document.getElementById("loadMoreVideos")?.addEventListener("click", () => {
+
+    videoPage++;
+
+    loadPexelsVideos();
+
+});
+// ================= YOUTUBE VIDEO DOWNLOAD =================
+
+const downloadButton =
+    document.getElementById("youtubeInfoDownloadButton");
+const videoUrlInput = document.querySelector(".dl-panel .url");
+const qualityButtons = document.querySelectorAll(
+    ".dl-panel .chip-btn"
+);
+
+let selectedQuality = "1080p";
+
+// Quality buttons
+qualityButtons.forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        qualityButtons.forEach(btn => {
+            btn.classList.remove("active");
+        });
+
+        button.classList.add("active");
+
+        selectedQuality = button.dataset.value;
+
+        console.log("Selected quality:", selectedQuality);
+    });
+
+});
+
+
+// Download button
+if (downloadButton) {
+
+  // ==================== YOUTUBE VIDEO INFO ====================
+  const youtubeUrlInput =
+    document.querySelector("#downloader .url");
+
+let youtubeVideoInfo = null;
+
+async function loadYouTubeVideoInfo(url) {
+
+    if (!url) {
+        return;
+    }
+
+    const card = document.getElementById("youtubeInfoCard");
+    const thumbnail = document.getElementById("youtubeThumbnail");
+    const title = document.getElementById("youtubeTitle");
+    const duration = document.getElementById("youtubeDuration");
+    const qualities = document.getElementById("youtubeQualities");
+
+    try {
+
+        // Loading state
+        document.getElementById("youtubeInfoCard").style.display = "flex";
+        document.getElementById("mediaInfoCard").style.display = "none";
+        card.style.display = "flex";
+        title.textContent = "Loading video information...";
+        duration.textContent = "";
+        qualities.innerHTML = "";
+
+        const response = await fetch(`${API_BASE}/api/youtube-info`, {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                url: url
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Unable to get video information");
+        }
+
+        youtubeVideoInfo = data;
+
+        // -----------------------------
+        // Thumbnail
+        // -----------------------------
+
+        thumbnail.src = data.thumbnail || "";
+        thumbnail.alt = data.title || "YouTube Video";
+
+        // -----------------------------
+        // Title
+        // -----------------------------
+
+        title.textContent = data.title || "Unknown Video";
+
+        // -----------------------------
+        // Duration
+        // -----------------------------
+
+        if (data.duration) {
+
+            const totalSeconds = Number(data.duration);
+
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+
+            let durationText = "";
+
+            if (hours > 0) {
+                durationText =
+                    `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+            } else {
+                durationText =
+                    `${minutes}:${String(seconds).padStart(2, "0")}`;
+            }
+
+            duration.textContent = `Duration: ${durationText}`;
+
+        } else {
+            duration.textContent = "Duration: Unknown";
+        }
+
+        // -----------------------------
+        // Available qualities
+        // -----------------------------
+
+        qualities.innerHTML = "";
+
+        let availableQualities = [];
+
+        if (data.qualities && Array.isArray(data.qualities)) {
+            availableQualities = data.qualities;
+        }
+
+        if (availableQualities.length === 0) {
+
+            qualities.innerHTML = `
+                <span style="color:#aaa;">
+                    No quality information available
+                </span>
+            `;
+
+            return;
+        }
+
+        availableQualities.forEach((quality, index) => {
+
+            const button = document.createElement("button");
+
+            button.type = "button";
+           const height = quality.height;
+
+let sizeBytes = quality.filesize || quality.filesize_approx || 0;
+
+let sizeText = "";
+
+if (sizeBytes > 0) {
+    const mb = sizeBytes / (1024 * 1024);
+    sizeText = ` • ${mb.toFixed(1)} MB`;
+}
+
+
+    button.innerHTML = `
+    <span class="quality-main">
+        ${height ? `${height}p` : "Unknown"}
+    </span>
+    ${sizeText ? `<span class="quality-size">${sizeText.replace(" • ", "")}</span>` : ""}
+`;
+
+button.dataset.value = height || "";
+
+           if (index === 0) {
+    button.classList.add("active");
+    selectedQuality = button.dataset.value;
+}
+
+            button.addEventListener("click", () => {
+
+                document
+                    .querySelectorAll("#youtubeQualities button")
+                    .forEach(btn => btn.classList.remove("active"));
+
+                button.classList.add("active");
+
+               selectedQuality = button.dataset.value;
+
+                console.log(
+                    "Selected quality:",
+                    selectedQuality
+                );
+            });
+
+            qualities.appendChild(button);
+        });
+
+    } catch (error) {
+
+        console.error("YouTube info error:", error);
+
+        card.style.display = "none";
+
+        alert(
+            "Could not load video information: " +
+            error.message
+        );
+    }
+}
+// Load YouTube video info when URL is pasted
+youtubeUrlInput.addEventListener("paste", () => {
+
+    setTimeout(() => {
+
+        const url = youtubeUrlInput.value.trim();
+
+        if (
+            url.includes("youtube.com") ||
+            url.includes("youtu.be")
+        ) {
+            loadYouTubeVideoInfo(url);
+        }
+
+    }, 100);
+
+});
+// ================= OTHER MEDIA INFO =================
+
+const mediaUrlInput = document.querySelector("#downloader .url");
+
+const mediaInfoCard = document.getElementById("mediaInfoCard");
+const mediaThumbnail = document.getElementById("mediaThumbnail");
+const mediaTitle = document.getElementById("mediaTitle");
+const mediaDuration = document.getElementById("mediaDuration");
+const mediaQualities =
+    document.getElementById("mediaQualities");
+const mediaDownloadButton = document.getElementById("mediaDownloadButton");
+
+
+async function loadMediaInfo(url) {
+
+    try {
+
+        document.getElementById("youtubeInfoCard").style.display = "none";
+mediaInfoCard.style.display = "flex";
+
+        mediaTitle.textContent = "Loading media information...";
+        mediaDuration.textContent = "";
+        mediaThumbnail.src = "";
+
+        const response = await fetch(`${API_BASE}/api/media-info`, {
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                url: url
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.error || "Unable to get media information"
+            );
+        }
+
+        mediaTitle.textContent =
+            data.title || "Unknown Media";
+
+        mediaThumbnail.src =
+            data.thumbnail || "";
+
+        if (data.duration) {
+
+            const totalSeconds = Number(data.duration);
+
+            const minutes =
+                Math.floor(totalSeconds / 60);
+
+            const seconds =
+                Math.floor(totalSeconds % 60)
+                    .toString()
+                    .padStart(2, "0");
+
+            mediaDuration.textContent =
+                `Duration: ${minutes}:${seconds}`;
+
+        } else {
+
+            mediaDuration.textContent =
+                "Duration: Unknown";
+        }
+
+                let mediaSizeBytes =
+            data.filesize ||
+            data.filesize_approx ||
+            0;
+
+        if (mediaSizeBytes > 0) {
+            const mediaMB =
+                mediaSizeBytes / (1024 * 1024);
+
+            mediaQualities.innerHTML = `
+                <div class="media-file-size">
+                    File Size: ${mediaMB.toFixed(1)} MB
+                </div>
+            `;
+        } else {
+            mediaQualities.innerHTML = `
+                <div class="media-file-size">
+                    File Size: Unknown
+                </div>
+            `;
+        }
+
+    } catch (error) {
+
+        console.error("Media info error:", error);
+
+        mediaInfoCard.style.display = "none";
+
+        alert(
+            "Could not load media information: " +
+            error.message
+        );
+    }
+}
+// ================= OTHER MEDIA URL PASTE =================
+
+mediaUrlInput.addEventListener("paste", () => {
+
+    setTimeout(() => {
+
+        const url = mediaUrlInput.value.trim();
+
+        if (!url) {
+            return;
+        }
+
+        // Ignore YouTube links
+        if (
+            url.includes("youtube.com") ||
+            url.includes("youtu.be")
+        ) {
+            return;
+        }
+
+        loadMediaInfo(url);
+
+    }, 100);
+
+});
+        youtubeInfoDownloadButton.addEventListener("click", async () => {
+
+    const url = videoUrlInput.value.trim();
+    const jobId = makeJobId(); /*=============================================================================================================================02*/
+
+    if (!url) {
+        showToast("Please paste a valid media link first.");
+        return;
+    }
+
+    if (!url.includes("youtube.com") && !url.includes("youtu.be")) {
+        showToast("Please paste a valid media link first.");
+        return;
+    }
+
+    showToast("Download started. Please wait...");
+
+    youtubeInfoDownloadButton.disabled = true;
+
+    youtubeInfoDownloadButton.innerHTML = `
+        <div class="download-progress-content">
+            <div class="download-progress-main">
+                ↓ Downloading 0%
+            </div>
+            <div class="download-progress-info">
+                Starting...
+            </div>
+        </div>
+    `;
+
+    // ================= PROGRESS CHECK =================
+
+    const progressInterval = setInterval(async () => {
+
+        try {
+
+            const progressResponse = await fetch(
+                `${API_BASE}/api/download-progress/${jobId}`
+            );
+
+            const progress = await progressResponse.json();
+
+            console.log("PROGRESS DATA:", progress);
+
+            const percent = progress.percent || 0;
+            const speed = progress.speed || "";
+            const eta = progress.eta || "--";
+            const status = progress.status || "starting";
+            console.log("PERCENT:", percent, "STATUS:", status, "SPEED:", speed, "ETA:", eta);
+
+            console.log("STATUS CHECK:", status);
+
+            // DOWNLOADING
+            if (status === "downloading") {
+
+                youtubeInfoDownloadButton.innerHTML=`
+                    <div style="
+                        display:flex;
+                        flex-direction:column;
+                        align-items:center;
+                        justify-content:center;
+                        line-height:1.2;
+                    ">
+
+                        <span style="
+                            font-size:16px;
+                            font-weight:600;
+                        ">
+                            ↓ Downloading ${percent}%
+                        </span>
+
+                        <small style="
+                            display:block;
+                            margin-top:4px;
+                            font-size:12px;
+                            opacity:0.9;
+                        ">
+                            ${speed ? (speed / 1024 / 1024).toFixed(2) + " MB/s" : "0 MB/s"} • ETA ${eta ? new Date(eta * 1000).toISOString().substring(11, 19) : "--:--:--"}
+                        </small>
+
+                    </div>
+                `;
+            }
+
+            // PROCESSING
+            else if (status === "processing") {
+
+                youtubeInfoDownloadButton.innerHTML=`
+                    <div style="
+                        display:flex;
+                        flex-direction:column;
+                        align-items:center;
+                        justify-content:center;
+                        line-height:1.2;
+                    ">
+                        <span style="
+                            font-size:16px;
+                            font-weight:600;
+                        ">
+                            ⚙ Processing... 100%
+                        </span>
+
+                        <small style="
+                            margin-top:4px;
+                            font-size:12px;
+                            opacity:0.9;
+                        ">
+                            Finalizing video...
+                        </small>
+                    </div>
+                `;
+            }
+
+        } catch (error) {
+
+            console.log("Progress error:", error);
+
+        }
+
+    }, 500);
+
+
+    // ================= START DOWNLOAD =================
+
+    try {
+
+        const response = await fetch(`${API_BASE}/api/youtube-download`, {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                url: url,
+                quality: selectedQuality,
+                job_id: jobId
+            })
+
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.error || "Download failed"
+            );
+        }
+
+        // DOWNLOAD COMPLETED
+
+        clearInterval(progressInterval);
+
+        youtubeInfoDownloadButton.innerHTML = `
+            <div style="
+                display:flex;
+                flex-direction:column;
+                align-items:center;
+                justify-content:center;
+                line-height:1.2;
+            ">
+
+                <span style="
+                    font-size:16px;
+                    font-weight:600;
+                ">
+                    ✓ Download Complete
+                </span>
+
+                <small style="
+                    margin-top:4px;
+                    font-size:12px;
+                    opacity:0.9;
+                ">
+                    Video downloaded successfully
+                </small>
+
+            </div>
+        `;
+
+        showToast("Video downloaded successfully!");
+const downloadUrl =
+    `${API_BASE}/api/youtube-file?filename=` +
+encodeURIComponent(data.filename)
+
+const downloadLink =
+    document.createElement("a");
+
+downloadLink.href = downloadUrl;
+downloadLink.download = data.filename;
+
+document.body.appendChild(downloadLink);
+downloadLink.click();
+downloadLink.remove();
+        console.log("Downloaded file:", data.filename);
+
+
+    } catch (error) {
+
+        clearInterval(progressInterval);
+
+        console.error("Download error:", error);
+
+       youtubeInfoDownloadButton.innerHTML = `
+            <div style="
+                display:flex;
+                flex-direction:column;
+                align-items:center;
+                justify-content:center;
+                line-height:1.2;
+            ">
+
+                <span style="
+                    font-size:16px;
+                    font-weight:600;
+                ">
+                    ✕ Download Failed
+                </span>
+
+                <small style="
+                    margin-top:4px;
+                    font-size:12px;
+                    opacity:0.9;
+                ">
+                    ${error.message}
+                </small>
+
+            </div>
+        `;
+
+        showToast("Download failed: " + error.message);
+
+    }
+
+
+    // ================= RESET BUTTON =================
+
+    setTimeout(() => {
+
+        youtubeInfoDownloadButton.disabled = false;
+
+        youtubeInfoDownloadButton.innerHTML = `
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+
+                <polyline points="7 10 12 15 17 10"></polyline>
+
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+
+            </svg>
+
+            Download Video
+        `;
+
+    }, 2500);
+
+});
+// ==========================================================
+// OTHER MEDIA DOWNLOAD
+// Facebook / TikTok / Instagram
+// ==========================================================
+
+mediaDownloadButton.addEventListener("click", async () => {
+
+    const url = mediaUrlInput.value.trim();
+    const jobId = makeJobId();
+
+    if (!url) {
+        showToast("Please paste a valid media link first.");
+        return;
+    }
+
+    if (
+        url.includes("youtube.com") ||
+        url.includes("youtu.be")
+    ) {
+        showToast("Please use the YouTube download button.");
+        return;
+    }
+
+    showToast("Download started. Please wait...");
+
+    mediaDownloadButton.disabled = true;
+
+    mediaDownloadButton.innerHTML = `
+        <div class="download-progress-content">
+            <div class="download-progress-main">
+                ↓ Downloading 0%
+            </div>
+            <div class="download-progress-info">
+                Starting...
+            </div>
+        </div>
+    `;
+
+    const progressInterval = setInterval(async () => {
+
+        try {
+
+            const progressResponse = await fetch(
+                `${API_BASE}/api/media-progress/${jobId}`
+            );
+
+            const progress = await progressResponse.json();
+
+            const percent = progress.percent || 0;
+            const speed = progress.speed || 0;
+            const eta = progress.eta || 0;
+            const status = progress.status || "starting";
+
+            if (status === "downloading") {
+
+                const speedText =
+                    speed > 0
+                        ? (speed / 1024 / 1024).toFixed(2) + " MB/s"
+                        : "0 MB/s";
+
+                const etaText =
+                    eta > 0
+                        ? new Date(eta * 1000)
+                            .toISOString()
+                            .substring(11, 19)
+                        : "--:--:--";
+
+                mediaDownloadButton.innerHTML = `
+                    <div class="download-progress-content">
+                        <div class="download-progress-main">
+                            ↓ Downloading ${percent}%
+                        </div>
+
+                        <div class="download-progress-info">
+                            ${speedText} • ETA ${etaText}
+                        </div>
+                    </div>
+                `;
+            }
+
+            else if (status === "processing") {
+
+                mediaDownloadButton.innerHTML = `
+                    <div class="download-progress-content">
+                        <div class="download-progress-main">
+                            ⚙ Processing... 100%
+                        </div>
+
+                        <div class="download-progress-info">
+                            Finalizing video...
+                        </div>
+                    </div>
+                `;
+            }
+
+        } catch (error) {
+            console.log("Media progress error:", error);
+        }
+
+    }, 500);
+
+
+    try {
+
+        const response = await fetch(
+            `${API_BASE}/api/media-download`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    url: url,
+                    job_id: jobId
+                })
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(
+                data.error || "Download failed"
+            );
+        }
+
+        clearInterval(progressInterval);
+
+       const downloadUrl =
+    `${API_BASE}/api/media-file?filename=` +
+    encodeURIComponent(data.filename);
+
+        const downloadLink =
+            document.createElement("a");
+
+        downloadLink.href = downloadUrl;
+        downloadLink.download = data.filename;
+
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+        downloadLink.remove();
+
+        mediaDownloadButton.innerHTML = `
+            <div class="download-progress-content">
+                <div class="download-progress-main">
+                    ✓ Download Complete
+                </div>
+
+                <div class="download-progress-info">
+                    Media downloaded successfully
+                </div>
+            </div>
+        `;
+
+        showToast("Media downloaded successfully!");
+
+    } catch (error) {
+
+        clearInterval(progressInterval);
+
+        console.error(
+            "Media download error:",
+            error
+        );
+
+        mediaDownloadButton.innerHTML = `
+            <div class="download-progress-content">
+                <div class="download-progress-main">
+                    ✕ Download Failed
+                </div>
+
+                <div class="download-progress-info">
+                    ${error.message}
+                </div>
+            </div>
+        `;
+
+        showToast(
+            "Download failed: " +
+            error.message
+        );
+    }
+
+
+    setTimeout(() => {
+
+        mediaDownloadButton.disabled = false;
+
+        mediaDownloadButton.innerHTML = `
+            <svg viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round">
+
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+
+                <polyline points="7 10 12 15 17 10"></polyline>
+
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+
+            </svg>
+
+            Download Video
+        `;
+
+    }, 2500);
+
+});
+}
+// ================= MP3 INFO =================
+
+const mp3UrlInput = document.querySelector('#mp3 .url');
+
+const mp3InfoCard =
+    document.getElementById("mp3InfoCard");
+
+const mp3Thumbnail =
+    document.getElementById("mp3Thumbnail");
+
+const mp3Title =
+    document.getElementById("mp3Title");
+
+const mp3Duration =
+    document.getElementById("mp3Duration");
+
+
+async function loadMP3Info(url) {
+
+    if (!url) {
+        return;
+    }
+
+    try {
+
+        mp3InfoCard.style.display = "flex";
+
+        mp3Title.textContent =
+            "Loading media information...";
+
+        mp3Duration.textContent = "";
+
+        mp3Thumbnail.src = "";
+
+
+        const response = await fetch(
+            "/api/media-info",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                body: JSON.stringify({
+                    url: url
+                })
+            }
+        );
+
+
+        const data =
+            await response.json();
+
+
+        if (!response.ok || !data.success) {
+
+            throw new Error(
+                data.error ||
+                "Unable to get media information"
+            );
+        }
+
+
+        mp3Title.textContent =
+            data.title ||
+            "Unknown Media";
+
+
+        mp3Thumbnail.src =
+            data.thumbnail ||
+            "";
+
+
+        if (data.duration) {
+
+            const totalSeconds =
+                Number(data.duration);
+
+            const minutes =
+                Math.floor(
+                    totalSeconds / 60
+                );
+
+            const seconds =
+                Math.floor(
+                    totalSeconds % 60
+                )
+                .toString()
+                .padStart(2, "0");
+
+
+            mp3Duration.textContent =
+                `Duration: ${minutes}:${seconds}`;
+
+     
+
+        } else {
+mp3Duration.textContent =
+"Duration: Unknown";
+}
+
+/* ---------- MP3 FILE SIZE ESTIMATE (320 kbps) ---------- */
+const mp3SizeEl = document.getElementById("mp3FileSize");
+if (data.duration) {
+  const mp3Bytes = Number(data.duration) * 320000 / 8;
+  const mb = mp3Bytes / (1024 * 1024);
+  mp3SizeEl.textContent = `File Size: ~${mb.toFixed(1)} MB`;
+} else if (data.filesize || data.filesize_approx) {
+  const mb = (data.filesize || data.filesize_approx) / (1024 * 1024);
+  mp3SizeEl.textContent = `File Size: ~${mb.toFixed(1)} MB`;
+} else {
+  mp3SizeEl.textContent = "File Size: Unknown";
+}
+
+
+
+    } catch (error) {
+
+        console.error(
+            "MP3 info error:",
+            error
+        );
+
+        mp3InfoCard.style.display =
+            "none";
+    }
+}
+
+
+// MP3 URL paste
+mp3UrlInput.addEventListener(
+    "paste",
+    () => {
+
+        setTimeout(() => {
+
+            const url =
+                mp3UrlInput.value.trim();
+
+            if (!url) {
+                return;
+            }
+
+            loadMP3Info(url);
+
+        }, 100);
+
+    }
+);
+// ================= MP3 DOWNLOAD =================
+
+const mp3DownloadButton =
+    document.getElementById("mp3DownloadButton");
+
+
+mp3DownloadButton.addEventListener(
+    "click",
+    async () => {
+
+        const url =
+            mp3UrlInput.value.trim();
+
+        if (!url) {
+            showToast("Please paste a valid media link first.");
+            return;
+        }
+
+        const jobId = makeJobId();
+
+
+        mp3DownloadButton.disabled = true;
+
+        mp3DownloadButton.innerHTML = `
+            <div class="download-progress-content">
+
+                <div class="download-progress-main">
+                    ↓ Downloading 0%
+                </div>
+
+                <div class="download-progress-info">
+                    Starting...
+                </div>
+
+            </div>
+        `;
+
+
+        const progressInterval =
+            setInterval(async () => {
+
+                try {
+
+                    const response =
+                        await fetch(
+                            `${API_BASE}/api/mp3-progress/${jobId}`
+                        );
+
+                    const progress =
+                        await response.json();
+
+
+                    const percent =
+                        progress.percent || 0;
+
+                    const speed =
+                        progress.speed || 0;
+
+                    const eta =
+                        progress.eta || 0;
+
+                    const status =
+                        progress.status || "starting";
+
+
+                    if (status === "downloading") {
+
+                        let speedText = "0 MB/s";
+
+                        if (speed > 0) {
+                            speedText =
+                                (
+                                    speed /
+                                    1024 /
+                                    1024
+                                ).toFixed(2) +
+                                " MB/s";
+                        }
+
+
+                        let etaText = "--:--";
+
+                        if (eta > 0) {
+
+                            const minutes =
+                                Math.floor(eta / 60);
+
+                            const seconds =
+                                Math.floor(
+                                    eta % 60
+                                )
+                                .toString()
+                                .padStart(2, "0");
+
+                            etaText =
+                                `${minutes}:${seconds}`;
+                        }
+
+
+                        mp3DownloadButton.innerHTML = `
+                            <div class="download-progress-content">
+
+                                <div class="download-progress-main">
+                                    ↓ Downloading ${percent}%
+                                </div>
+
+                                <div class="download-progress-info">
+                                    ${speedText}
+                                    • ETA ${etaText}
+                                </div>
+
+                            </div>
+                        `;
+                    }
+
+
+                    else if (status === "processing") {
+
+                        mp3DownloadButton.innerHTML = `
+                            <div class="download-progress-content">
+
+                                <div class="download-progress-main">
+                                    ⚙ Converting to MP3...
+                                </div>
+
+                                <div class="download-progress-info">
+                                    Finalizing audio...
+                                </div>
+
+                            </div>
+                        `;
+                    }
+
+                }
+
+                catch (error) {
+
+                    console.log(
+                        "MP3 progress error:",
+                        error
+                    );
+
+                }
+
+            }, 500);
+
+
+        try {
+
+            const response =
+                await fetch(
+    "/api/mp3-download",
+                    {
+                        method: "POST",
+
+                        headers: {
+                            "Content-Type":
+                                "application/json"
+                        },
+
+                        body: JSON.stringify({
+                            url: url,
+                            job_id: jobId
+                        })
+                    }
+                );
+
+
+            const data =
+                await response.json();
+
+
+            if (
+                !response.ok ||
+                !data.success
+            ) {
+
+                throw new Error(
+                    data.error ||
+                    "MP3 download failed"
+                );
+            }
+
+
+            clearInterval(
+                progressInterval
+            );
+
+
+            const downloadUrl =
+    `${API_BASE}/api/mp3-file?filename=` +
+    encodeURIComponent(
+        data.filename
+    );
+
+
+            const downloadLink =
+                document.createElement("a");
+
+            downloadLink.href =
+                downloadUrl;
+
+            downloadLink.download =
+                data.filename;
+
+            document.body.appendChild(
+                downloadLink
+            );
+
+            downloadLink.click();
+
+            downloadLink.remove();
+
+
+            mp3DownloadButton.innerHTML = `
+                <div class="download-progress-content">
+
+                    <div class="download-progress-main">
+                        ✓ Download Complete
+                    </div>
+
+                    <div class="download-progress-info">
+                        MP3 downloaded successfully
+                    </div>
+
+                </div>
+            `;
+
+
+            showToast(
+                "MP3 downloaded successfully!"
+            );
+
+
+        }
+
+        catch (error) {
+
+            clearInterval(
+                progressInterval
+            );
+
+
+            console.error(
+                "MP3 download error:",
+                error
+            );
+
+
+            mp3DownloadButton.innerHTML = `
+                <div class="download-progress-content">
+
+                    <div class="download-progress-main">
+                        ✕ Download Failed
+                    </div>
+
+                    <div class="download-progress-info">
+                        ${error.message}
+                    </div>
+
+                </div>
+            `;
+
+
+            showToast(
+                "MP3 download failed: " +
+                error.message
+            );
+
+        }
+
+
+        setTimeout(() => {
+
+            mp3DownloadButton.disabled =
+                false;
+
+            mp3DownloadButton.innerHTML = `
+                <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round">
+
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+
+                    <polyline points="7 10 12 15 17 10"></polyline>
+
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+
+                </svg>
+
+                Download MP3
+            `;
+
+        }, 2500);
+
+    }
+);
+  </script>
+  
+</body>
+</html>
